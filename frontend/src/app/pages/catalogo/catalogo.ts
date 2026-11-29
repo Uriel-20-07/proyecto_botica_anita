@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, OnInit, OnDestroy } from '@angular/core';
+import { Component, HostListener, OnInit, OnDestroy } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterModule } from '@angular/router';
 import { CartService } from '../../services/cart.service';
@@ -153,6 +153,8 @@ export class CatalogoComponent implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    document.body.style.overflow = '';
+    document.body.classList.remove('panel-movil-abierto');
     this.destroy$.next();
     this.destroy$.complete();
   }
@@ -437,6 +439,33 @@ export class CatalogoComponent implements OnInit, OnDestroy {
     this.soloOfertas = false;
     this.cargarConteos();
     this.recargar();
+  }
+
+  // ─── Panel de filtros en móvil/tablet (≤ 992px) ───────────────────────────
+
+  filtrosAbiertos = false;
+
+  abrirFiltros(): void {
+    this.filtrosAbiertos = true;
+    document.body.style.overflow = 'hidden';
+    document.body.classList.add('panel-movil-abierto');
+  }
+
+  cerrarFiltros(): void {
+    if (!this.filtrosAbiertos) return;
+    this.filtrosAbiertos = false;
+    document.body.style.overflow = '';
+    document.body.classList.remove('panel-movil-abierto');
+  }
+
+  @HostListener('document:keydown.escape')
+  onEscapeFiltros(): void {
+    this.cerrarFiltros();
+  }
+
+  @HostListener('window:resize')
+  onResizeFiltros(): void {
+    if (window.innerWidth > 992) this.cerrarFiltros();
   }
 
   hayFiltrosActivos(): boolean {

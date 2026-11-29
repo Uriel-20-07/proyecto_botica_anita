@@ -277,19 +277,6 @@
     grid-template-columns: 1fr;
   }
 
-  .password-field {
-    display: block;
-  }
-
-  .password-field--action .form-control {
-    padding-right: 14px;
-  }
-
-  .password-toggle {
-    position: static;
-    transform: none;
-    margin-top: 8px;
-  }
 
   .auth-tabs {
     width: 100%;
@@ -299,6 +286,8 @@
   .auth-tabs button {
     min-width: 0;
     flex: 1;
+    padding: 11px 6px;
+    white-space: nowrap;
   }
 
   .field-head {
@@ -332,4 +321,26 @@
   color: #2563eb;
   font-weight: 600;
   text-decoration: underline;
+}
+
+/* Móvil: la tarjeta ocupa el 92% del ancho con padding compacto */
+@media (max-width: 480px) {
+  .auth-backdrop {
+    padding-left: 4vw;
+    padding-right: 4vw;
+  }
+
+  .auth-modal {
+    padding: 20px 14px;
+    border-radius: 22px;
+  }
+
+  .auth-tabs {
+    gap: 4px;
+    padding: 4px;
+  }
+
+  .auth-tabs button {
+    font-size: 14px;
+  }
 }

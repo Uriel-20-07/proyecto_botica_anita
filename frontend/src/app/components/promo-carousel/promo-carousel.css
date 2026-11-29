@@ -538,3 +538,102 @@
     transition: none;
   }
 }
+
+/* ── Móvil (≤ 480px): la tarjeta usa todo el ancho ───────────────────── */
+@media (max-width: 480px) {
+  .promo-band {
+    padding: 22px 8px 26px;
+  }
+
+  /* Flechas superpuestas en el borde en lugar de quitarle ancho a la tarjeta */
+  .promo-stage {
+    gap: 0;
+  }
+
+  .promo-arrow {
+    position: absolute;
+    top: 42%;
+    z-index: 2;
+    width: 32px;
+    height: 32px;
+    transform: translateY(-50%);
+  }
+
+  .promo-arrow.prev {
+    left: -2px;
+  }
+
+  .promo-arrow.next {
+    right: -2px;
+  }
+
+  .promo-slot {
+    padding: 0 4px;
+  }
+
+  .promo-card {
+    gap: 10px;
+    padding: 12px;
+    min-height: 230px;
+    border-radius: 20px;
+  }
+
+  .promo-copy {
+    flex-basis: 56%;
+  }
+
+  .promo-media {
+    flex-basis: 44%;
+  }
+
+  .promo-price-now {
+    font-size: 1.5rem;
+    white-space: nowrap;
+  }
+
+  .btn-ver-mas,
+  .btn-agregar-promo {
+    min-height: 44px;
+    padding: 8px 10px;
+    font-size: 0.85rem;
+  }
+
+  /* Muchas promociones: puntos más pequeños y en varias filas si hace falta */
+  .promo-dots {
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 16px;
+    padding: 0 12px;
+  }
+
+  .promo-dots button {
+    width: 10px;
+    height: 6px;
+  }
+
+  .promo-dots button.activo {
+    width: 22px;
+  }
+
+  .promo-overlay {
+    padding: 10px;
+  }
+
+  .promo-modal {
+    padding: 22px 16px 18px;
+    border-radius: 20px;
+  }
+}
+
+/* El esqueleto de carga muestra tantas tarjetas como el carrusel real (1 en móvil, 2 en tablet) */
+@media (max-width: 999px) {
+  .sk-card:nth-child(3) {
+    display: none;
+  }
+}
+
+@media (max-width: 699px) {
+  .sk-card:nth-child(2) {
+    display: none;
+  }
+}

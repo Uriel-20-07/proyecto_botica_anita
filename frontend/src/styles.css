@@ -67,3 +67,9 @@ canvas {
   filter: drop-shadow(0 4px 6px rgba(15, 23, 42, 0.42));
 }
 .ba-moto svg { display: block; transform-origin: 50% 50%; }
+
+/* Mientras un panel lateral móvil (menú o filtros) está abierto, el chat flotante de SofIA se oculta
+   para no quedar encima del panel ni de su fondo oscuro. */
+body.panel-movil-abierto app-chatbot {
+  display: none;
+}

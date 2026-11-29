@@ -17,6 +17,18 @@
   transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
 }
 
+/* Ícono centrado exacto: sin el alto de línea del texto, que lo desplazaba hacia abajo */
+.chatbot-fab-icono {
+  display: block;
+  font-size: 28px;
+  line-height: 1;
+}
+
+.chatbot-fab-icono::before {
+  display: block;
+  vertical-align: 0;
+}
+
 .chatbot-fab:hover {
   transform: scale(1.08) translateY(-2px);
   background-color: #d05303;
@@ -74,10 +86,8 @@
     box-shadow: 0 4px 14px rgba(232, 93, 4, 0.32);
   }
 
-  .chatbot-fab i,
-  .chatbot-fab svg {
-    width: 24px;
-    height: 24px;
+  .chatbot-fab-icono {
+    font-size: 24px;
   }
 
   /* En pantalla completa el chat ya tiene su botón de cierre en el header:

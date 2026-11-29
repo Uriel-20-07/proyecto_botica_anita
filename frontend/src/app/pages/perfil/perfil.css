@@ -457,8 +457,45 @@
 }
 
 /* Pantallas medianas: menú lateral un poco más angosto */
-@media (max-width: 1000px) {
+/* Tablet: barra lateral más angosta. Se limita a ≥ 681px para no pisar la regla de móvil
+   (en ≤ 680px el contenido va en 1 columna y el menú pasa a pestañas horizontales). */
+@media (min-width: 681px) and (max-width: 1000px) {
   .perfil-body {
     grid-template-columns: 200px minmax(0, 1fr);
+  }
+}
+/* Etiqueta corta de "Historial de pedidos" (solo móvil) */
+.label-corta {
+  display: none;
+}
+
+/* Móvil: las 3 pestañas en columnas iguales, todas visibles sin desplazamiento */
+@media (max-width: 680px) {
+  .perfil-sidebar {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    overflow-x: visible;
+  }
+
+  .sidebar-item {
+    justify-content: center;
+    min-height: 44px;
+    padding: 0.55rem 0.4rem;
+  }
+
+  .label-larga {
+    display: none;
+  }
+
+  .label-corta {
+    display: inline;
+  }
+}
+
+@media (max-width: 360px) {
+  .sidebar-item {
+    flex-direction: column;
+    gap: 0.2rem;
+    font-size: 0.78rem;
   }
 }

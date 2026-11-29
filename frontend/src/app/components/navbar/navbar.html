@@ -1,4 +1,4 @@
-<nav class="fc-navbar">
+<nav class="fc-navbar" [class.menu-abierto]="menuMovilAbierto">
 
     <div class="fc-topbar">
         <div class="fc-container">
@@ -33,6 +33,13 @@
 
     <div class="fc-mainbar">
         <div class="fc-container">
+
+            <!-- Solo en móvil (≤ 768px): abre el menú lateral -->
+            <button type="button" class="fc-menu-btn" (click)="toggleMenuMovil()"
+                [attr.aria-expanded]="menuMovilAbierto" aria-controls="fc-drawer"
+                [attr.aria-label]="menuMovilAbierto ? 'Cerrar menú' : 'Abrir menú'">
+                <i class="bi" [class.bi-list]="!menuMovilAbierto" [class.bi-x-lg]="menuMovilAbierto"></i>
+            </button>
 
             <a routerLink="/" class="fc-logo">
                 <span class="logo-botica">Botica</span><span class="logo-anita">Anita</span>
@@ -83,14 +90,14 @@
             </div>
 
             <div class="fc-tools">
-                <button class="tool-btn" (click)="goToPerfil()">
+                <button class="tool-btn" (click)="goToPerfil()" aria-label="Mi cuenta">
                     <i class="bi bi-person" style="font-size:19px"></i>
                     <span class="tool-label">Mi cuenta</span>
                 </button>
 
                 <span class="tools-sep"></span>
 
-                <button class="tool-btn" routerLink="/carrito">
+                <button class="tool-btn" routerLink="/carrito" aria-label="Carrito">
                     <i class="bi bi-bag" style="font-size:19px"></i>
                     <span class="tool-label">Carrito</span>
                     <span class="cart-badge" data-cart-badge>{{ getCartCount((cartCount$ | async) ?? []) }}</span>
@@ -147,5 +154,55 @@
             </div>
         </div>
     </div>
+
+    <!-- Menú lateral para móvil (≤ 768px) -->
+    @if (menuMovilAbierto) {
+    <div class="fc-drawer-backdrop" (click)="cerrarMenuMovil()"></div>
+    }
+    <aside id="fc-drawer" class="fc-drawer" [class.abierto]="menuMovilAbierto" [attr.aria-hidden]="!menuMovilAbierto"
+        aria-label="Menú principal">
+        <div class="fc-drawer-head">
+            <span class="fc-logo fc-drawer-logo"><span class="logo-botica">Botica</span><span class="logo-anita">Anita</span></span>
+            <button type="button" class="fc-drawer-close" (click)="cerrarMenuMovil()" aria-label="Cerrar menú">
+                <i class="bi bi-x-lg"></i>
+            </button>
+        </div>
+
+        @if (currentUser$ | async; as usuario) {
+        <div class="fc-drawer-user">Hola, <strong>{{ usuario.nombre }}</strong></div>
+        } @else {
+        <div class="fc-drawer-auth">
+            <button type="button" class="fc-drawer-btn fc-drawer-btn--primary" (click)="openLogin(); cerrarMenuMovil()">Iniciar sesión</button>
+            <button type="button" class="fc-drawer-btn" (click)="openRegister(); cerrarMenuMovil()">Registrarse</button>
+        </div>
+        }
+
+        <nav class="fc-drawer-nav">
+            <a routerLink="/catalogo" routerLinkActive="active" (click)="cerrarMenuMovil()"><i class="bi bi-shield-check"></i> Catálogo</a>
+            <a routerLink="/marcas" routerLinkActive="active" (click)="cerrarMenuMovil()"><i class="bi bi-star"></i> Marcas</a>
+            <a routerLink="/blog" routerLinkActive="active" (click)="cerrarMenuMovil()"><i class="bi bi-file-earmark-text"></i> Blog</a>
+            <a routerLink="/nosotros" routerLinkActive="active" (click)="cerrarMenuMovil()"><i class="bi bi-exclamation-circle"></i> Nosotros</a>
+            <a routerLink="/favoritos" routerLinkActive="active" (click)="cerrarMenuMovil()"><i class="bi bi-heart"></i> Favoritos</a>
+            <a routerLink="/perfil" [queryParams]="{ seccion: 'pedidos' }" (click)="cerrarMenuMovil()"><i class="bi bi-box-seam"></i> Mis pedidos</a>
+        </nav>
+
+        <div class="fc-drawer-section">Categorías</div>
+        <div class="fc-drawer-cats">
+            @for (categoria of categorias; track categoria) {
+            <button type="button" (click)="seleccionarCategoria(categoria); cerrarMenuMovil()">{{ categoria === 'Todo' ? 'Todas' : categoria }}</button>
+            }
+        </div>
+
+        <div class="fc-drawer-contact">
+            <div><i class="bi bi-truck"></i> Envíos a todo Independencia</div>
+            <div><i class="bi bi-telephone"></i> Atención <strong>(01) 5345874</strong></div>
+        </div>
+
+        @if (currentUser$ | async) {
+        <button type="button" class="fc-drawer-btn fc-drawer-logout" (click)="logout(); cerrarMenuMovil()">
+            <i class="bi bi-box-arrow-right"></i> Cerrar sesión
+        </button>
+        }
+    </aside>
 
 </nav>

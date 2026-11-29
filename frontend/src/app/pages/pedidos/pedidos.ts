@@ -1,4 +1,4 @@
-import { Component, Input, OnInit, signal } from '@angular/core';
+import { Component, ElementRef, Input, OnInit, computed, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Router, RouterModule } from '@angular/router';
 import { AuthService } from '../../services/auth.service';
@@ -44,6 +44,27 @@ export class PedidosComponent implements OnInit {
   /** Set de IDs de pedidos actualmente expandidos en la UI */
   pedidosExpandidos = signal<Set<number>>(new Set());
 
+  // ─── Paginación del historial ─────────────────────────────────────────────
+
+  /** Pedidos por página: así el historial no se vuelve una lista interminable. */
+  readonly pedidosPorPagina = 5;
+  /** Página actual (1-based). */
+  pagina = signal(1);
+
+  readonly totalPaginas = computed(() => Math.max(1, Math.ceil(this.pedidos().length / this.pedidosPorPagina)));
+  /** Posición del primer pedido de la página dentro de la lista completa. */
+  readonly inicioPagina = computed(() => (this.pagina() - 1) * this.pedidosPorPagina);
+  readonly pedidosPagina = computed(() =>
+    this.pedidos().slice(this.inicioPagina(), this.inicioPagina() + this.pedidosPorPagina));
+
+  irAPagina(numero: number): void {
+    const destino = Math.min(Math.max(1, numero), this.totalPaginas());
+    if (destino === this.pagina()) return;
+    this.pagina.set(destino);
+    // Vuelve al inicio del historial para que la página nueva se vea desde arriba
+    this.host.nativeElement.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
   /** Correo de contacto de la botica para los avisos de suspendido/cancelado. */
   readonly correoContacto = CONTACTO.correo;
 
@@ -51,7 +72,8 @@ export class PedidosComponent implements OnInit {
     private readonly authService: AuthService,
     private readonly pedidoService: PedidoService,
     private readonly authModalService: AuthModalService,
-    private readonly router: Router
+    private readonly router: Router,
+    private readonly host: ElementRef<HTMLElement>
   ) {}
 
   ngOnInit(): void {
@@ -99,6 +121,8 @@ export class PedidosComponent implements OnInit {
   /** Vuelca el listado en la vista y expande el primer pedido si aún no lo está. */
   private aplicarPedidos(data: any[]): void {
     this.pedidos.set(data);
+    // Si al recargar hay menos pedidos, no quedarse en una página que ya no existe
+    if (this.pagina() > this.totalPaginas()) this.pagina.set(this.totalPaginas());
     if (data.length > 0 && !this.pedidosExpandidos().has(data[0].idPedido)) {
       this.toggleExpansion(data[0].idPedido);
     }
@@ -283,7 +307,7 @@ export class PedidosComponent implements OnInit {
     doc.setFont('Helvetica', 'bold');
     doc.setFontSize(8.5);
     doc.setTextColor(colorTextOscuro[0], colorTextOscuro[1], colorTextOscuro[2]);
-    const puntoRecojo = pedido.direccionEnvio || (pedido.esUrgente ? 'Domicilio predeterminado en Lima' : 'Establecimiento predeterminado en Lima');
+    const puntoRecojo = pedido.direccionEnvio || (pedido.esUrgente ? 'Domicilio predeterminado en Independencia' : 'Establecimiento predeterminado en Independencia');
     doc.text(puntoRecojo, 19, 76);
 
     autoTable(doc, {

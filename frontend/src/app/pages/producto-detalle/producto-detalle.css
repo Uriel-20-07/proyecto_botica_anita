@@ -476,3 +476,59 @@
   opacity: 0.6;
   border-style: dashed;
 }
+
+/* ── Móvil (≤ 576px) ─────────────────────────────────────────────── */
+@media (max-width: 576px) {
+  /* Imagen más baja para que precio y botones se vean sin tanto desplazamiento */
+  .card-imagen {
+    min-height: 0;
+    aspect-ratio: 4 / 3;
+    padding: 20px;
+  }
+
+  .card-imagen .producto-img {
+    max-height: 100%;
+  }
+
+  .promo-badge {
+    top: 12px;
+    left: 12px;
+  }
+
+  /* Opciones (tallas y presentaciones) con buen tamaño táctil */
+  .chip {
+    min-height: 44px;
+  }
+
+  /* Cantidad + Agregar en una fila, favoritos al lado; el botón no se parte en dos líneas */
+  .actions-section {
+    gap: 10px;
+  }
+
+  .qty-btn {
+    width: 44px;
+  }
+
+  .btn-add-to-cart {
+    min-width: 0;
+    padding: 0 10px;
+    font-size: 0.95rem;
+    white-space: nowrap;
+  }
+}
+
+/* Pantallas angostas (≤ 400px): la cantidad va en su propia fila a todo el ancho */
+@media (max-width: 400px) {
+  .actions-section {
+    flex-wrap: wrap;
+  }
+
+  .qty-selector {
+    flex: 1 1 100%;
+    justify-content: space-between;
+  }
+
+  .qty-btn {
+    width: 56px;
+  }
+}

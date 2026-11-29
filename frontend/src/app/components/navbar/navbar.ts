@@ -64,6 +64,8 @@ export class NavbarComponent implements OnDestroy {
   }
 
   ngOnDestroy(): void {
+    document.body.style.overflow = '';
+    document.body.classList.remove('panel-movil-abierto');
     this.destroy$.next();
     this.destroy$.complete();
   }
@@ -158,6 +160,39 @@ export class NavbarComponent implements OnDestroy {
     this.mostrarSugerencias = false;
     this.sugerencias = [];
     this.router.navigate(['/catalogo/producto'], { queryParams: { producto: sugerencia.idProducto } });
+  }
+
+  // ─── Menú lateral (móvil) ─────────────────────────────────────────────────
+
+  menuMovilAbierto = false;
+
+  toggleMenuMovil(): void {
+    if (this.menuMovilAbierto) {
+      this.cerrarMenuMovil();
+    } else {
+      this.menuMovilAbierto = true;
+      this.mostrarSugerencias = false;
+      document.body.style.overflow = 'hidden'; // que la página no se desplace detrás del menú
+      document.body.classList.add('panel-movil-abierto');
+    }
+  }
+
+  cerrarMenuMovil(): void {
+    if (!this.menuMovilAbierto) return;
+    this.menuMovilAbierto = false;
+    document.body.style.overflow = '';
+    document.body.classList.remove('panel-movil-abierto');
+  }
+
+  @HostListener('document:keydown.escape')
+  onEscape(): void {
+    this.cerrarMenuMovil();
+  }
+
+  /** Si la pantalla crece a escritorio con el menú abierto, se cierra (y se libera el scroll). */
+  @HostListener('window:resize')
+  onResize(): void {
+    if (window.innerWidth > 768) this.cerrarMenuMovil();
   }
 
   logout(): void {

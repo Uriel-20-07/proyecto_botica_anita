@@ -6,11 +6,17 @@
     <!-- DISPOSICIÓN DE DOS COLUMNAS -->
     <div class="catalogo-layout">
         <!-- COLUMNA IZQUIERDA: FILTROS LATERALES -->
-        <aside class="filtros-sidebar">
+        <!-- Fondo oscuro del panel de filtros (solo móvil/tablet) -->
+        <div *ngIf="filtrosAbiertos" class="filtros-backdrop" (click)="cerrarFiltros()"></div>
+
+        <aside id="filtros-panel" class="filtros-sidebar" [class.abierto]="filtrosAbiertos" aria-label="Filtros del catálogo">
             <div class="sidebar-header">
                 <span class="sidebar-title">Filtros</span>
                 <button *ngIf="hayFiltrosActivos()" class="btn-limpiar-sidebar" (click)="limpiarFiltros()">
                     Limpiar Filtros
+                </button>
+                <button type="button" class="btn-cerrar-filtros" (click)="cerrarFiltros()" aria-label="Cerrar filtros">
+                    <i class="bi bi-x-lg"></i>
                 </button>
             </div>
 
@@ -20,13 +26,13 @@
                 <div class="categorias-vertical-list">
                     <button type="button" class="categoria-item-sidebar"
                         [class.active]="categoriaSeleccionadaId === null"
-                        (click)="seleccionarCategoria(null)">
+                        (click)="seleccionarCategoria(null); cerrarFiltros()">
                         Todas
                     </button>
                     <ng-container *ngFor="let categoria of categorias">
                         <button type="button" class="categoria-item-sidebar"
                             [class.active]="categoriaSeleccionadaId === categoria.idCategoria"
-                            (click)="seleccionarCategoria(categoria.idCategoria)">
+                            (click)="seleccionarCategoria(categoria.idCategoria); cerrarFiltros()">
                             {{ categoria.nombre }}
                         </button>
                         <div class="subcategorias-sidebar"
@@ -103,6 +109,11 @@
                     [(ngModel)]="precioMaximo"
                     (input)="onPrecioInput()" />
             </div>
+
+            <!-- Solo móvil/tablet: confirma y vuelve a los productos -->
+            <button type="button" class="btn-ver-resultados" (click)="cerrarFiltros()">
+                Ver resultados
+            </button>
         </aside>
 
         <!-- COLUMNA DERECHA: MAIN CONTENT -->
@@ -125,7 +136,17 @@
                         </h2>
                         <div class="header-line"></div>
                     </div>
-                    <button type="button" class="ver-mas ver-mas-btn" (click)="limpiarFiltros()">Ver todo →</button>
+                    <div class="section-header-acciones">
+                        <!-- Solo móvil/tablet: abre el panel de filtros -->
+                        <button type="button" class="btn-filtrar" (click)="abrirFiltros()"
+                            aria-controls="filtros-panel" [attr.aria-expanded]="filtrosAbiertos">
+                            <i class="bi bi-sliders"></i> Filtrar
+                            @if (hayFiltrosActivos()) {
+                                <span class="btn-filtrar-punto" aria-label="Hay filtros activos"></span>
+                            }
+                        </button>
+                        <button type="button" class="ver-mas ver-mas-btn" (click)="limpiarFiltros()">Ver todo →</button>
+                    </div>
                 </div>
 @if (cargando) {
                     <div class="productos-grid">

@@ -1,4 +1,4 @@
-import { Component, OnInit, ChangeDetectorRef } from '@angular/core';
+import { Component, OnInit, ChangeDetectorRef, HostListener } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { CatalogoService, ProductoApi, CategoriaApi } from '../../services/catalogo.service';
@@ -37,6 +37,26 @@ export class ProductCarouselComponent implements OnInit {
 
   /** Índice del slide activo (0-based) */
   slideActual = 0;
+
+  /**
+   * Productos por slide: 4 en tablet/escritorio (una fila de 4) y 2 en móvil (una fila de 2).
+   * Así cada flecha avanza una sola fila y el cambio se ve limpio.
+   */
+  productosPorSlide = this.calcularPorSlide();
+
+  private calcularPorSlide(): number {
+    return typeof window !== 'undefined' && window.innerWidth < 768 ? 2 : 4;
+  }
+
+  @HostListener('window:resize')
+  onResize(): void {
+    const porSlide = this.calcularPorSlide();
+    if (porSlide === this.productosPorSlide) return;
+    // Se conserva el primer producto visible al cambiar de tamaño
+    const primero = this.slideActual * this.productosPorSlide;
+    this.productosPorSlide = porSlide;
+    this.slideActual = Math.min(Math.floor(primero / porSlide), Math.max(0, this.totalSlides - 1));
+  }
 
   /** Número total de categorías para validación */
   totalCategorias = 0;
@@ -177,8 +197,8 @@ export class ProductCarouselComponent implements OnInit {
 
   get chunkedProducts(): ProductoVista[][] {
     const chunks: ProductoVista[][] = [];
-    for (let i = 0; i < this.productos.length; i += 4) {
-      chunks.push(this.productos.slice(i, i + 4));
+    for (let i = 0; i < this.productos.length; i += this.productosPorSlide) {
+      chunks.push(this.productos.slice(i, i + this.productosPorSlide));
     }
     return chunks;
   }
