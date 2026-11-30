@@ -51,8 +51,6 @@ public class EmailService {
     private static final DateTimeFormatter FORMATO_FECHA =
             DateTimeFormatter.ofPattern("d 'de' MMMM 'de' yyyy, HH:mm", Locale.forLanguageTag("es-PE"));
 
-    private static final BigDecimal COSTO_ENVIO_URGENTE = new BigDecimal("5.00");
-
     // Colores de la marca
     private static final String AZUL_INICIO = "#1a2e4a";
     private static final String AZUL_FIN = "#2d4a7a";
@@ -150,11 +148,12 @@ public class EmailService {
             return;
         }
         boolean hayDireccion = noVacio(dto.getDireccionEnvio());
-        BigDecimal envio = dto.isEsUrgente() ? COSTO_ENVIO_URGENTE : BigDecimal.ZERO;
+        BigDecimal envio = TarifaEnvio.costo(dto.isEsUrgente(), dto.isEnvioUrgente());
 
         StringBuilder datos = new StringBuilder()
                 .append(filaDato("N.º de pedido", "#" + esc(dto.getNumeroPedido())))
                 .append(filaDato("Fecha", textoFecha(dto.getFecha())));
+        datos.append(filaDato("Entrega", TarifaEnvio.nombre(dto.isEsUrgente(), dto.isEnvioUrgente())));
         if (hayDireccion) {
             datos.append(filaDato(dto.isEsUrgente() ? "Dirección de envío" : "Recojo en",
                     esc(dto.getDireccionEnvio())));
@@ -168,9 +167,11 @@ public class EmailService {
                 .append(resumen(itemsDe(dto), envio, dto.isEsUrgente() ? null : "Gratis",
                         dto.getCodigoCupon(), dto.getTotal()));
         if (hayDireccion) {
-            cuerpo.append(parrafoSuave(dto.isEsUrgente()
-                    ? "Tu pedido urgente se está preparando para enviarse a tu domicilio."
-                    : "Tu pedido se está preparando para el punto de recojo que elegiste."));
+            cuerpo.append(parrafoSuave(!dto.isEsUrgente()
+                    ? "Tu pedido se está preparando para el punto de recojo que elegiste."
+                    : dto.isEnvioUrgente()
+                            ? "Tu pedido urgente tiene prioridad: saldrá en la primera ruta disponible hacia tu domicilio."
+                            : "Tu pedido se está preparando para enviarse a tu domicilio."));
         }
         cuerpo.append(ayuda()).append(despedida());
 

@@ -35,6 +35,14 @@ public final class TextoChat {
             "(?i)\\b(te muestro|te los muestro|te las muestro|aqu[ií] tienes|aqu[ií] est[aá]n|te presento|te dejo|d[eé]jame mostrarte)\\b"
                     + "[^.!?\\n]{0,80}\\b(opciones|productos|alternativas|medicamentos|pastillas|tabletas|jarabes|cremas)\\b");
 
+    /**
+     * Frases en las que el modelo dice que lleva al cliente a una página ("te llevo a tu carrito") pero sin
+     * llamar a "redirigir". Se compara sobre el texto sin tildes y en minúsculas.
+     */
+    private static final Pattern PROMETE_REDIRIGIR = Pattern.compile(
+            "\\b(te llevo|te redirijo|te dirijo|te envio|te mando|te abro|vamos)\\b[^.!?\\n]{0,40}?"
+                    + "\\b(carrito|pagar|pago|caja|catalogo|perfil)\\b");
+
     private TextoChat() {
     }
 
@@ -119,6 +127,27 @@ public final class TextoChat {
     /** true si el texto anuncia que se mostrarán productos (ver PROMETE_PRODUCTOS). */
     public static boolean prometeMostrarProductos(String texto) {
         return texto != null && PROMETE_PRODUCTOS.matcher(texto).find();
+    }
+
+    /**
+     * Ruta a la que el texto dice que lleva al cliente sin haber llamado a la función ("/carrito", "/pago"...),
+     * o null si el texto no promete ninguna navegación.
+     */
+    public static String rutaPrometida(String texto) {
+        if (texto == null) {
+            return null;
+        }
+        var m = PROMETE_REDIRIGIR.matcher(sinAcentos(texto));
+        if (!m.find()) {
+            return null;
+        }
+        return switch (m.group(2)) {
+            case "carrito" -> "/carrito";
+            case "pagar", "pago", "caja" -> "/pago";
+            case "catalogo" -> "/catalogo";
+            case "perfil" -> "/perfil";
+            default -> null;
+        };
     }
 
     /** Deja un texto breve de una sola línea y sin etiquetas HTML. Devuelve "" si no hay nada útil. */

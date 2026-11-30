@@ -91,11 +91,14 @@ export class MapaRutaService {
     return Math.max(1, Math.round((distM / 1000 / VELOCIDAD_KMH) * 60));
   }
 
-  /** Costo de envío dinámico según distancia y urgencia. */
-  costoEnvio(distKm: number, esUrgente: boolean): number {
-    if (!esUrgente) return 0; // recojo en tienda: gratis
+  /**
+   * Costo de envío: recojo gratis, envío a domicilio S/ 5 y envío urgente S/ 10.
+   * `esDelivery` es el campo histórico `esUrgente` del pedido (true = a domicilio).
+   */
+  costoEnvio(distKm: number, esDelivery: boolean, envioUrgente = false): number {
+    if (!esDelivery) return 0; // recojo en tienda: gratis
     if (distKm > RADIO_COBERTURA_KM) return NaN; // fuera de cobertura
-    return 5.0; // delivery urgente: S/ 5.00
+    return envioUrgente ? 10.0 : 5.0;
   }
 
   /** Devuelve true si la dirección está dentro del radio de cobertura. */

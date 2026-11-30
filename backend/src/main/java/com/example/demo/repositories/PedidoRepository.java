@@ -17,6 +17,15 @@ public interface PedidoRepository extends JpaRepository<Pedido, Integer> {
     List<Pedido> findByIdReceta(Integer idReceta);
     boolean existsByNumeroOperacion(String numeroOperacion);
 
+    /** Paradas de una ruta multi-parada, en el orden de entrega. */
+    List<Pedido> findByIdRutaOrderByOrdenParadaAsc(Integer idRuta);
+
+    /** Paradas de varias rutas a la vez (listado de rutas activas). */
+    List<Pedido> findByIdRutaInOrderByIdRutaAscOrdenParadaAsc(java.util.Collection<Integer> idsRuta);
+
+    /** Pedidos aún sin ruta en los estados indicados (candidatos a despacho). */
+    List<Pedido> findByIdRutaIsNullAndEsUrgenteTrueAndEstadoInOrderByFechaAsc(java.util.Collection<String> estados);
+
     /**
      * Historial del cliente con pedidos, detalles y productos cargados en una
      * sola consulta (evita el N+1 de consultar los detalles pedido por pedido).

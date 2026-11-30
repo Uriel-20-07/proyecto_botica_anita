@@ -67,6 +67,15 @@
         </div>
     </div>
 
+    <!-- Ruta multi-parada: solo el número de parada del cliente, sin datos de otros pedidos -->
+    <div class="aviso-ruta" *ngIf="avisoRuta() as aviso" [class.siguiente]="aviso.siguiente" role="status">
+        <span class="aviso-ruta-icono" aria-hidden="true"><i class="bi bi-scooter"></i></span>
+        <div>
+            <h4>{{ aviso.titulo }}</h4>
+            <p>{{ aviso.detalle }}</p>
+        </div>
+    </div>
+
     <div class="timeline-card">
 
         <div class="timeline-header">

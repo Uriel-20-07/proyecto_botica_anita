@@ -27,6 +27,7 @@ import com.example.demo.repositories.ProductoRepository;
 import com.example.demo.services.EmailService;
 import com.example.demo.services.JwtService;
 import com.example.demo.services.PagoService;
+import com.example.demo.services.RutaDespachoService;
 import com.example.demo.services.VentaPresencialService;
 
 /**
@@ -62,6 +63,9 @@ public class AsistenteController {
 
     @Autowired
     private VentaPresencialService ventaPresencialService;
+
+    @Autowired
+    private RutaDespachoService rutaDespachoService;
 
     private final org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder passwordEncoder =
             new org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder();
@@ -179,6 +183,7 @@ public class AsistenteController {
         }
         pedido.setEstado("COMPLETADO");
         pedidoRepository.save(pedido);
+        rutaDespachoService.alCerrarPedidoFueraDeRuta(pedido);
         notificarCliente(pedido, emailService::sendEntregadoEmail);
         return ResponseEntity.ok(Map.of("ok", true, "estado", "COMPLETADO"));
     }
@@ -201,6 +206,7 @@ public class AsistenteController {
         }
         pedido.setEstado("SUSPENDIDO");
         pedidoRepository.save(pedido);
+        rutaDespachoService.alCerrarPedidoFueraDeRuta(pedido);
         notificarCliente(pedido, emailService::sendPedidoSuspendidoEmail);
         return ResponseEntity.ok(Map.of("ok", true, "estado", "SUSPENDIDO"));
     }
@@ -223,6 +229,7 @@ public class AsistenteController {
         }
         pedido.setEstado("CANCELADO");
         pedidoRepository.save(pedido);
+        rutaDespachoService.alCerrarPedidoFueraDeRuta(pedido);
         notificarCliente(pedido, emailService::sendPedidoCanceladoEmail);
         return ResponseEntity.ok(Map.of("ok", true, "estado", "CANCELADO"));
     }

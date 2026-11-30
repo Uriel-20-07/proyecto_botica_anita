@@ -34,6 +34,7 @@ public class PedidoEmailDTO {
     private LocalDateTime fecha;
     private String direccionEnvio;
     private boolean esUrgente;
+    private boolean envioUrgente;
     private String distrito;
     private String metodoPago;
     private BigDecimal total;
@@ -97,6 +98,7 @@ public class PedidoEmailDTO {
                 .fecha(pedido != null ? pedido.getFecha() : null)
                 .direccionEnvio(pedido != null ? pedido.getDireccionEnvio() : null)
                 .esUrgente(pedido != null && pedido.isEsUrgente())
+                .envioUrgente(pedido != null && pedido.esEnvioPrioritario())
                 .distrito(pedido != null ? pedido.getDistrito() : null)
                 .metodoPago(pedido != null ? pedido.getMetodoPago() : null)
                 .total(pedido != null ? pedido.getTotal() : null)

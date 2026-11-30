@@ -1,8 +1,6 @@
 package com.example.demo.services;
 
-import com.example.demo.dto.PedidoEmailDTO;
 import com.example.demo.models.Pedido;
-import com.example.demo.models.User;
 import com.example.demo.repositories.PedidoRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -14,7 +12,6 @@ import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
@@ -46,17 +43,13 @@ public class PedidoTrackingService {
     private static final Map<Integer, Long> ULTIMO_INTENTO = new ConcurrentHashMap<>();
     /** Pedidos bloqueados por respuesta 429 de Nominatim. */
     private static final Map<Integer, Long> BLOQUEADOS = new ConcurrentHashMap<>();
-    /** Pedidos a los que ya se envió el email "en camino" (evita duplicados). */
-    private static final Set<Integer> EMAIL_EN_CAMINO_ENVIADO = ConcurrentHashMap.newKeySet();
 
     private final PedidoRepository pedidoRepository;
     private final GeocodificacionService geocodificacion;
-    private final EmailService emailService;
 
-    public PedidoTrackingService(PedidoRepository pedidoRepository, GeocodificacionService geocodificacion, EmailService emailService) {
+    public PedidoTrackingService(PedidoRepository pedidoRepository, GeocodificacionService geocodificacion) {
         this.pedidoRepository = pedidoRepository;
         this.geocodificacion = geocodificacion;
-        this.emailService = emailService;
     }
 
     /**
@@ -101,35 +94,35 @@ public class PedidoTrackingService {
 
         boolean cambio = false;
         boolean urgente = pedido.isEsUrgente();
-        PedidoEmailDTO emailEnCamino = null;
-        if ((estado.equals("PAGADO") || estado.equals("CONFIRMADO")) && segundos >= MIN_PREVIOS * 60) {
-            String nuevoEstado = urgente ? "EN_CAMINO" : "LISTO_RECOJO";
-            pedido.setEstado(nuevoEstado);
+        // Delivery: ya no pasa solo a EN_CAMINO. Queda en PAGADO ("Por despachar")
+        // hasta que el personal lo incluya en una ruta y la inicie
+        // (RutaDespachoService.iniciar envía el correo "en camino").
+        // Recojo: sigue pasando a LISTO_RECOJO tras el minuto de preparación.
+        if (!urgente && (estado.equals("PAGADO") || estado.equals("CONFIRMADO"))
+                && segundos >= MIN_PREVIOS * 60) {
+            pedido.setEstado("LISTO_RECOJO");
             cambio = true;
-            // Preparar el email "en camino" solo para delivery y una sola vez.
-            // Los datos se extraen aqui, dentro de la transaccion, para que el
-            // hilo asincrono no acceda a entidades JPA.
-            if (urgente && emailService != null && pedido.getIdPedido() != null
-                    && EMAIL_EN_CAMINO_ENVIADO.add(pedido.getIdPedido())) {
-                User u = pedido.getUsuario();
-                if (u != null && u.getEmail() != null && !u.getEmail().isBlank()) {
-                    String nro = String.format("%06d", pedido.getIdPedido());
-                    emailEnCamino = PedidoEmailDTO.from(pedido, u, null, null, nro);
-                }
-            }
         }
         // NOTA: La transicion a COMPLETADO ya NO es automatica.
         // El asistente de tienda debe marcar el pedido como "Entregado"
         // manualmente desde el modulo de pedidos.
         if (cambio || guardoCoordenadas) {
-            Pedido guardado = pedidoRepository.save(pedido);
-            if (emailEnCamino != null) {
-                final PedidoEmailDTO dto = emailEnCamino;
-                AfterCommitRunner.run(() -> emailService.sendEnCaminoEmail(dto));
-            }
-            return guardado;
+            return pedidoRepository.save(pedido);
         }
         return pedido;
+    }
+
+    /**
+     * Garantiza que el pedido tenga coordenadas de entrega, geocodificando la
+     * direccion si hace falta (las guarda al confirmar la transaccion).
+     *
+     * @return true si el pedido queda con latitud y longitud
+     */
+    public boolean asegurarCoordenadas(Pedido pedido) {
+        if (resolverYGuardarCoordenadas(pedido)) {
+            pedidoRepository.save(pedido);
+        }
+        return pedido.getLatitudEntrega() != null && pedido.getLongitudEntrega() != null;
     }
 
     /**

@@ -48,10 +48,10 @@
         <div class="envio-tipo-selector" style="display: flex; gap: 1rem; margin-bottom: 1.5rem;">
           <label
             style="flex: 1; display: flex; align-items: center; gap: 0.5rem; padding: 12px; border: 1px solid rgba(26, 42, 74, 0.12); border-radius: 12px; cursor: pointer; background: white;"
-            [style.borderColor]="!formPago.esUrgente ? '#1a2e4a' : 'rgba(26, 42, 74, 0.12)'"
-            [style.background]="!formPago.esUrgente ? '#f8fafc' : 'white'">
-            <input type="radio" name="tipoEnvio" [value]="false" [(ngModel)]="formPago.esUrgente"
-              (change)="onTipoEnvioChange()" style="accent-color: #1a2e4a;" />
+            [style.borderColor]="opcionEntrega === 'recojo' ? '#1a2e4a' : 'rgba(26, 42, 74, 0.12)'"
+            [style.background]="opcionEntrega === 'recojo' ? '#f8fafc' : 'white'">
+            <input type="radio" name="tipoEnvio" [checked]="opcionEntrega === 'recojo'"
+              (change)="elegirEntrega('recojo')" style="accent-color: #1a2e4a;" />
             <div style="display: flex; flex-direction: column;">
               <span style="font-weight: 700; font-size: 0.9rem; color: #1a2e4a;">Recojo en Tienda</span>
               <span style="font-size: 0.75rem; color: #64748b;">Gratis</span>
@@ -59,13 +59,24 @@
           </label>
           <label
             style="flex: 1; display: flex; align-items: center; gap: 0.5rem; padding: 12px; border: 1px solid rgba(26, 42, 74, 0.12); border-radius: 12px; cursor: pointer; background: white;"
-            [style.borderColor]="formPago.esUrgente ? '#1a2e4a' : 'rgba(26, 42, 74, 0.12)'"
-            [style.background]="formPago.esUrgente ? '#f8fafc' : 'white'">
-            <input type="radio" name="tipoEnvio" [value]="true" [(ngModel)]="formPago.esUrgente"
-              (change)="onTipoEnvioChange()" style="accent-color: #e85d04;" />
+            [style.borderColor]="opcionEntrega === 'envio' ? '#1a2e4a' : 'rgba(26, 42, 74, 0.12)'"
+            [style.background]="opcionEntrega === 'envio' ? '#f8fafc' : 'white'">
+            <input type="radio" name="tipoEnvio" [checked]="opcionEntrega === 'envio'"
+              (change)="elegirEntrega('envio')" style="accent-color: #1a2e4a;" />
             <div style="display: flex; flex-direction: column;">
-              <span style="font-weight: 700; font-size: 0.9rem; color: #e85d04;"> Envío Urgente</span>
-              <span style="font-size: 0.75rem; color: #64748b;">Entrega a domicilio (S/ 5.00)</span>
+              <span style="font-weight: 700; font-size: 0.9rem; color: #1a2e4a;">Envío</span>
+              <span style="font-size: 0.75rem; color: #64748b;">A domicilio (S/ 5.00)</span>
+            </div>
+          </label>
+          <label
+            style="flex: 1; display: flex; align-items: center; gap: 0.5rem; padding: 12px; border: 1px solid rgba(26, 42, 74, 0.12); border-radius: 12px; cursor: pointer; background: white;"
+            [style.borderColor]="opcionEntrega === 'urgente' ? '#e85d04' : 'rgba(26, 42, 74, 0.12)'"
+            [style.background]="opcionEntrega === 'urgente' ? '#fff8f5' : 'white'">
+            <input type="radio" name="tipoEnvio" [checked]="opcionEntrega === 'urgente'"
+              (change)="elegirEntrega('urgente')" style="accent-color: #e85d04;" />
+            <div style="display: flex; flex-direction: column;">
+              <span style="font-weight: 700; font-size: 0.9rem; color: #e85d04;">Envío Urgente</span>
+              <span style="font-size: 0.75rem; color: #64748b;">Prioridad en la entrega (S/ 10.00)</span>
             </div>
           </label>
         </div>
@@ -109,8 +120,10 @@
 
         <div class="direccion-preview urgent"
           *ngIf="formPago.distrito && formPago.direccionDetalle && formPago.esUrgente"
-          style="border-left: 4px solid #e85d04; background: #fff8f5; padding: 12px; border-radius: 8px; margin-top: 15px;">
-          <span><strong style="color: #e85d04;"> Envío Urgente a Domicilio:</strong> {{ formPago.direccionDetalle
+          [style.borderLeft]="formPago.envioUrgente ? '4px solid #e85d04' : '4px solid #1a2e4a'"
+          [style.background]="formPago.envioUrgente ? '#fff8f5' : '#f8fafc'"
+          style="padding: 12px; border-radius: 8px; margin-top: 15px;">
+          <span><strong [style.color]="formPago.envioUrgente ? '#e85d04' : '#1a2e4a'">{{ formPago.envioUrgente ? 'Envío Urgente a Domicilio:' : 'Envío a Domicilio:' }}</strong> {{ formPago.direccionDetalle
             }}<span *ngIf="formPago.referencia"> — {{ formPago.referencia }}</span>,
             <strong>{{ formPago.distrito }}</strong>, Lima</span>
         </div>
@@ -461,7 +474,7 @@
         </div>
 
         <div class="resumen-linea">
-          <span>Envío</span>
+          <span>{{ !formPago.esUrgente ? 'Envío' : formPago.envioUrgente ? 'Envío urgente' : 'Envío a domicilio' }}</span>
           <span [class.envio-gratis]="costoEnvio === 0">
             {{ costoEnvio === 0 ? 'Gratis' : 'S/ ' + (costoEnvio | number:'1.2-2') }}
           </span>

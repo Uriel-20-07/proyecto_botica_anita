@@ -1,10 +1,10 @@
 import { Component, OnInit, OnDestroy, computed, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute, RouterModule } from '@angular/router';
-import { interval, Subject } from 'rxjs';
+import { timer, Subject } from 'rxjs';
 import { takeUntil } from 'rxjs/operators';
 import { PedidoService } from '../../services/pedido.service';
-import { TrackingService } from '../../services/tracking.service';
+import { RutaCliente, TrackingService } from '../../services/tracking.service';
 import { TrackingMapaComponent } from '../../components/tracking/tracking-mapa.component';
 import {
   MapaRutaService,
@@ -45,6 +45,46 @@ export class SeguimientoPedidoComponent implements OnInit, OnDestroy {
     return '';
   });
 
+  /** Progreso de la ruta multi-parada del motorizado (null si no va en una ruta). */
+  ruta = signal<RutaCliente | null>(null);
+
+  /**
+   * Mensaje de la ruta para el cliente: solo su número de parada y cuántas
+   * entregas faltan antes, nunca datos de los otros pedidos.
+   */
+  avisoRuta = computed<{ titulo: string; detalle: string; siguiente: boolean } | null>(() => {
+    const r = this.ruta();
+    const est = (this.pedido()?.estado || '').toUpperCase();
+    if (!r || this.especial() || est.includes('COMPLETAD') || est.includes('ENTREGAD')) return null;
+    const varias = r.totalParadas > 1;
+    if (r.estadoRuta === 'PLANIFICADA') {
+      return {
+        titulo: 'Tu pedido ya tiene motorizado asignado',
+        detalle: varias
+          ? `Saldrá pronto de la botica en una ruta de ${r.totalParadas} entregas. Tu pedido será la parada ${r.paradaCliente}.`
+          : 'Saldrá pronto de la botica directo a tu dirección.',
+        siguiente: false,
+      };
+    }
+    if (r.estadoRuta !== 'EN_CURSO') return null;
+    const eta = r.etaMinutos != null ? ` Llegada aproximada en ${r.etaMinutos} min.` : '';
+    if (r.esSiguiente) {
+      return {
+        titulo: varias
+          ? `El motorizado está en camino — Parada ${r.paradaCliente} de ${r.totalParadas}`
+          : 'El motorizado está en camino a tu dirección',
+        detalle: (varias ? '¡Eres la siguiente entrega!' : 'Va directo hacia ti.') + eta,
+        siguiente: true,
+      };
+    }
+    const faltan = r.paradasAntes === 1 ? 'Falta 1 entrega' : `Faltan ${r.paradasAntes} entregas`;
+    return {
+      titulo: `El motorizado está en camino — Parada ${r.paradaActual} de ${r.totalParadas}`,
+      detalle: `${faltan} antes de la tuya (tu pedido es la parada ${r.paradaCliente}).${eta}`,
+      siguiente: false,
+    };
+  });
+
   /** Minutos estimados de viaje tienda -> entrega (se calcula al cargar el pedido). */
   tripMin = 20;
 
@@ -71,8 +111,9 @@ export class SeguimientoPedidoComponent implements OnInit, OnDestroy {
 
     this.cargarPedido();
 
-    // Refrescar el estado cada 15s para que el timeline no quede con datos viejos.
-    interval(15000).pipe(takeUntil(this.destroy$)).subscribe(() => this.refrescarEstado());
+    // Refrescar el estado cada 15s para que el timeline no quede con datos viejos
+    // (la primera lectura trae también el progreso de la ruta del motorizado).
+    timer(1000, 15000).pipe(takeUntil(this.destroy$)).subscribe(() => this.refrescarEstado());
   }
 
   ngOnDestroy(): void {
@@ -167,6 +208,7 @@ export class SeguimientoPedidoComponent implements OnInit, OnDestroy {
     this.trackingService.getTrackingInfo(idPedido).subscribe({
       next: (info) => {
         if (!info) return;
+        this.ruta.set(info.ruta ?? null);
         this.pedido.update(p => ({ ...(p || {}), estado: info.estado, direccionEnvio: info.direccionEnvio || p?.direccionEnvio, distrito: info.distrito || p?.distrito }));
         const fecha = info.fecha || this.pedido()?.fecha;
         this.calcularEstado(fecha);
@@ -305,7 +347,9 @@ export class SeguimientoPedidoComponent implements OnInit, OnDestroy {
     if (est.includes('SUSPENDID') || est.includes('CANCELAD')) return urgente ? 3 : 2;
     if (est.includes('EN_CAMINO')) return 3;
     if (est.includes('LISTO')) return 2;
-    if (est.includes('PAGAD') || est.includes('CONFIRMAD')) return urgente ? 2 : 1;
+    // Delivery pagado: "En despacho" hasta que el pedido entra en una ruta;
+    // con ruta asignada pasa a "Motorizado asignado".
+    if (est.includes('PAGAD') || est.includes('CONFIRMAD')) return urgente ? (this.ruta() ? 2 : 1) : 1;
     return urgente ? 4 : 3;
   }
 

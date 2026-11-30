@@ -515,3 +515,53 @@ app-tracking-mapa {
     .content h4 { font-size: 14px; }
     .content p { font-size: 12.5px; }
 }
+
+/* Aviso de la ruta multi-parada del motorizado */
+.aviso-ruta {
+    display: flex;
+    align-items: flex-start;
+    gap: 14px;
+    padding: 16px 18px;
+    margin-bottom: 18px;
+    border-radius: 16px;
+    background: #eff6ff;
+    border: 1px solid #bfdbfe;
+    color: #1e3a8a;
+}
+
+.aviso-ruta.siguiente {
+    background: #fff7ed;
+    border-color: #fdba74;
+    color: #9a3412;
+}
+
+.aviso-ruta-icono {
+    width: 42px;
+    height: 42px;
+    border-radius: 12px;
+    background: #fff;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.3rem;
+    flex-shrink: 0;
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08);
+}
+
+.aviso-ruta h4 {
+    margin: 0 0 4px;
+    font-size: 1rem;
+    font-weight: 800;
+}
+
+.aviso-ruta p {
+    margin: 0;
+    font-size: 0.9rem;
+    line-height: 1.45;
+}
+
+@media (max-width: 480px) {
+    .aviso-ruta { padding: 14px; gap: 10px; }
+    .aviso-ruta-icono { width: 36px; height: 36px; font-size: 1.1rem; }
+    .aviso-ruta h4 { font-size: 0.93rem; }
+}

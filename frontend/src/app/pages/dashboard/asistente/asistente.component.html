@@ -355,7 +355,15 @@
             Finalizados
             <span class="sub-tab-count">{{ pedidosFinalizados().length }}</span>
           </button>
+          <button class="sub-tab" [class.active]="subTabPedidos() === 'rutas'" (click)="cambiarSubTabPedidos('rutas')">
+            <i class="bi bi-signpost-split"></i>
+            Rutas
+          </button>
         </div>
+
+        @if (subTabPedidos() === 'rutas') {
+          <app-despacho-rutas></app-despacho-rutas>
+        } @else {
 
         @if (pedidosVisibles().length === 0) {
           <div class="empty-state">
@@ -404,9 +412,9 @@
                       </span>
                     </td>
                     <td data-label="Entrega">
-                      <span class="tipo-badge" [class.delivery]="p.esUrgente">
-                        <i [class]="p.esUrgente ? 'bi bi-truck' : 'bi bi-shop'"></i>
-                        {{ p.esUrgente ? 'Delivery' : 'Recojo' }}
+                      <span class="tipo-badge" [class.delivery]="p.esUrgente" [class.urgente]="p.esUrgente && p.envioUrgente">
+                        <i [class]="!p.esUrgente ? 'bi bi-shop' : p.envioUrgente ? 'bi bi-lightning-charge-fill' : 'bi bi-truck'"></i>
+                        {{ !p.esUrgente ? 'Recojo' : p.envioUrgente ? 'Urgente' : 'Envío' }}
                       </span>
                     </td>
                     <td data-label="Método">
@@ -498,6 +506,7 @@
             }
           </nav>
         }
+        }
 
         <!-- Modal de detalle -->
         @if (pedidoDetalle(); as pd) {
@@ -536,7 +545,7 @@
                   </div>
                   <div class="detalle-item">
                     <span class="label">Tipo de entrega</span>
-                    <span class="value">{{ pd.esUrgente ? 'Delivery' : 'Recojo en tienda' }}</span>
+                    <span class="value">{{ !pd.esUrgente ? 'Recojo en tienda' : pd.envioUrgente ? 'Envío urgente (S/ 10)' : 'Envío a domicilio (S/ 5)' }}</span>
                   </div>
                   <div class="detalle-item full">
                     <span class="label">Dirección</span>

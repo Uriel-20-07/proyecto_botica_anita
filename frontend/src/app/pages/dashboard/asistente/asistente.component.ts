@@ -8,6 +8,7 @@ import { AuthService } from '../../../services/auth.service';
 import { AuthModalService } from '../../../services/auth-modal.service';
 import { CONTACTO } from '../../soporte/contacto';
 import { environment } from '../../../../environments/environment';
+import { DespachoRutasComponent } from '../../../components/despacho-rutas/despacho-rutas.component';
 
 interface ProductoPOS {
   idProducto: number;
@@ -47,6 +48,8 @@ interface PedidoPendiente {
   distrito: string;
   metodoPago: string;
   esUrgente: boolean;
+  /** Envío urgente pagado (S/ 10): va primero en las rutas. */
+  envioUrgente?: boolean;
   usuario?: { nombre: string; correo: string };
 }
 
@@ -65,7 +68,7 @@ const METODOS_PAGO = [
 @Component({
   selector: 'app-asistente-dashboard',
   standalone: true,
-  imports: [FormsModule],
+  imports: [FormsModule, DespachoRutasComponent],
   templateUrl: './asistente.component.html',
   styleUrl: './asistente.component.css',
 })
@@ -126,7 +129,7 @@ export class AsistenteDashboardComponent implements OnInit, OnDestroy {
   // Pedidos
   pedidos = signal<PedidoPendiente[]>([]);
   pedidosFinalizados = signal<PedidoPendiente[]>([]);
-  subTabPedidos = signal<'pendientes' | 'finalizados'>('pendientes');
+  subTabPedidos = signal<'pendientes' | 'finalizados' | 'rutas'>('pendientes');
   busquedaPedidos = signal('');
   pedidosVisibles = computed(() =>
     this.subTabPedidos() === 'pendientes' ? this.pedidos() : this.pedidosFinalizados()
@@ -800,7 +803,7 @@ export class AsistenteDashboardComponent implements OnInit, OnDestroy {
     if (tab === 'historial') this.cargarHistorial();
   }
 
-  cambiarSubTabPedidos(sub: 'pendientes' | 'finalizados'): void {
+  cambiarSubTabPedidos(sub: 'pendientes' | 'finalizados' | 'rutas'): void {
     this.subTabPedidos.set(sub);
     this.busquedaPedidos.set('');
     this.paginaPedidos.set(1);

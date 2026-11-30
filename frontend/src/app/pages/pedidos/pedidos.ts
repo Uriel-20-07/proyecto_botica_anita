@@ -162,11 +162,11 @@ export class PedidosComponent implements OnInit {
   }
 
   /**
-   * Costo de envío: recojo en tienda siempre gratis, urgente S/ 5.00.
+   * Costo de envío: recojo en tienda gratis, envío S/ 5.00 y envío urgente S/ 10.00.
    */
   calcularEnvio(pedido: any): number {
-    if (pedido.esUrgente) return 5;
-    return 0;
+    if (!pedido.esUrgente) return 0;
+    return pedido.envioUrgente ? 10 : 5;
   }
 
   /**
@@ -301,7 +301,8 @@ export class PedidosComponent implements OnInit {
     doc.setFont('Helvetica', 'bold');
     doc.setFontSize(7.5);
     doc.setTextColor(colorSlateGray[0], colorSlateGray[1], colorSlateGray[2]);
-    const panelTitle = pedido.esUrgente ? 'DIRECCIÓN DE ENVÍO URGENTE A DOMICILIO' : 'LUGAR DE RECOJO SELECCIONADO';
+    const panelTitle = !pedido.esUrgente ? 'LUGAR DE RECOJO SELECCIONADO'
+      : pedido.envioUrgente ? 'DIRECCIÓN DE ENVÍO URGENTE A DOMICILIO' : 'DIRECCIÓN DE ENVÍO A DOMICILIO';
     doc.text(panelTitle, 19, 70.5);
 
     doc.setFont('Helvetica', 'bold');

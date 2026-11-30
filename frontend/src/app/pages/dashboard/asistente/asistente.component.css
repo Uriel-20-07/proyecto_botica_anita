@@ -1502,6 +1502,12 @@
   color: var(--orange-600);
 }
 
+.tipo-badge.urgente {
+  background: #dc2626;
+  color: #fff;
+  font-weight: 800;
+}
+
 .metodo-pill {
   display: inline-flex;
   align-items: center;

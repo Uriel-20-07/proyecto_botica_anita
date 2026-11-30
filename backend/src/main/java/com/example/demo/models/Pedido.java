@@ -76,7 +76,10 @@ public class Pedido {
     @Column(name = "direccion_envio", nullable = true)
     private String direccionEnvio;
 
-    /** Indica si el pedido es urgente (envío a domicilio por S/ 5). */
+    /**
+     * Indica si el pedido es de envío a domicilio (true) o recojo en tienda
+     * (false). El nombre es histórico: antes el único envío era el "urgente".
+     */
     @Column(name = "es_urgente", nullable = false, columnDefinition = "boolean default false")
     private boolean esUrgente = false;
 
@@ -123,6 +126,38 @@ public class Pedido {
     /** Número de operación del pago por Plin (null para otros métodos). */
     @Column(name = "numero_operacion", nullable = true, length = 20)
     private String numeroOperacion;
+
+    // ==========================================
+    // RUTA MULTI-PARADA DEL MOTORIZADO
+    // ==========================================
+
+    /**
+     * Ruta de despacho a la que pertenece el pedido (null si aún no se despacha).
+     * Se guarda como id simple (FK en BD) para que la serialización del pedido
+     * no arrastre la ruta completa.
+     */
+    @Column(name = "id_ruta")
+    private Integer idRuta;
+
+    /** Posición del pedido dentro de la ruta: 1, 2, 3... */
+    @Column(name = "orden_parada")
+    private Integer ordenParada;
+
+    /** Momento (UTC) en que se cerró la parada: entregado, suspendido o cancelado. */
+    @Column(name = "entregado_en")
+    private LocalDateTime entregadoEn;
+
+    /**
+     * Envío urgente (S/ 10): el cliente pagó prioridad y va primero en las rutas.
+     * Solo aplica si es_urgente = true (delivery). null/false = envío normal (S/ 5).
+     */
+    @Column(name = "envio_urgente")
+    private Boolean envioUrgente;
+
+    /** true si es delivery con prioridad urgente pagada. */
+    public boolean esEnvioPrioritario() {
+        return esUrgente && Boolean.TRUE.equals(envioUrgente);
+    }
 
     /**
      * Detalles (productos) del pedido.

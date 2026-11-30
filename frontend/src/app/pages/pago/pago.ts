@@ -98,6 +98,24 @@ export class PagoComponent implements OnInit, OnDestroy, AfterViewChecked {
   // --- Ubicación de entrega (Google Maps) ---
   coordsSeleccionadas: [number, number] | null = null;
 
+  /** Opción de entrega elegida: recojo (gratis), envío (S/ 5) o envío urgente (S/ 10). */
+  get opcionEntrega(): 'recojo' | 'envio' | 'urgente' {
+    if (!this.formPago.esUrgente) return 'recojo';
+    return this.formPago.envioUrgente ? 'urgente' : 'envio';
+  }
+
+  elegirEntrega(opcion: 'recojo' | 'envio' | 'urgente'): void {
+    const eraDelivery = !!this.formPago.esUrgente;
+    this.formPago.esUrgente = opcion !== 'recojo';
+    this.formPago.envioUrgente = opcion === 'urgente';
+    // Entre "Envío" y "Envío urgente" se conserva la dirección; solo cambia el costo.
+    if (eraDelivery !== this.formPago.esUrgente) {
+      this.onTipoEnvioChange();
+    } else {
+      this.calcularTotales();
+    }
+  }
+
   /** Tipo de entrega inferido de la opción seleccionada. */
   get tipoEntrega(): 'delivery' | 'recojo' {
     return this.formPago.esUrgente ? 'delivery' : 'recojo';
@@ -241,7 +259,9 @@ export class PagoComponent implements OnInit, OnDestroy, AfterViewChecked {
     tokenYape: '',
     numeroOperacion: '',
     puntoSeleccionado: '',
-    esUrgente: false
+    // esUrgente = envío a domicilio (nombre histórico); envioUrgente = prioridad S/ 10.
+    esUrgente: false,
+    envioUrgente: false
   };
 
   // --- VARIABLES DE STRIPE ---
@@ -679,10 +699,10 @@ calcularTotales() {
   } else if (this.coordsSeleccionadas) {
     const [lat, lng] = this.coordsSeleccionadas;
     const distM = this.mapaService.distanciaM(BOTICA_ANITA.lat, BOTICA_ANITA.lng, lat, lng);
-    this.costoEnvio = this.mapaService.costoEnvio(distM / 1000, true);
-    if (Number.isNaN(this.costoEnvio)) this.costoEnvio = 5;
+    this.costoEnvio = this.mapaService.costoEnvio(distM / 1000, true, this.formPago.envioUrgente);
+    if (Number.isNaN(this.costoEnvio)) this.costoEnvio = this.mapaService.costoEnvio(0, true, this.formPago.envioUrgente);
   } else {
-    this.costoEnvio = 5;
+    this.costoEnvio = this.mapaService.costoEnvio(0, true, this.formPago.envioUrgente);
   }
   this.costoEnvio = this.redondear(this.costoEnvio);
 
@@ -804,6 +824,7 @@ calcularTotales() {
                  longitudEntrega: this.coordsSeleccionadas ? this.coordsSeleccionadas[1] : null,
                  metodoPago: this.metodoSeleccionado,
                  esUrgente: this.formPago.esUrgente,
+                 envioUrgente: this.formPago.esUrgente && this.formPago.envioUrgente,
                  idReceta: this.recetaSubidaId
              };
 
@@ -882,6 +903,7 @@ calcularTotales() {
             latitudEntrega: this.coordsSeleccionadas ? this.coordsSeleccionadas[0] : null,
             longitudEntrega: this.coordsSeleccionadas ? this.coordsSeleccionadas[1] : null,
             esUrgente: this.formPago.esUrgente,
+            envioUrgente: this.formPago.esUrgente && this.formPago.envioUrgente,
             idReceta: this.recetaSubidaId,
             numeroOperacion: this.pagaConNumeroOperacion() ? this.formPago.numeroOperacion.trim() : null
         };

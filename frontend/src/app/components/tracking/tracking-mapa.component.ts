@@ -23,6 +23,7 @@ import {
 } from '../../services/mapa-ruta.service';
 import { msDesdeFecha } from '../../services/fecha-util';
 import { GoogleMapsLoaderService } from '../../services/google-maps-loader.service';
+import { SVG_MOTO } from './moto-svg';
 
 /** Pin vectorial de Botica Anita: azul marino con cruz de farmacia naranja. */
 const SVG_PIN_BOTICA = `
@@ -41,16 +42,6 @@ const SVG_PIN_CASA = `
   <rect x="19" y="24" width="4" height="7.2" rx="1.1" fill="#F97316"/>
 </svg>`;
 
-/** Vista superior estilizada del motorizado (rota según el rumbo del viaje). */
-const SVG_MOTO = `
-<svg xmlns="http://www.w3.org/2000/svg" width="42" height="42" viewBox="0 0 42 42" fill="none">
-  <rect x="16.5" y="3" width="9" height="11" rx="4.5" fill="#0F294A" stroke="#ffffff" stroke-width="1.6"/>
-  <rect x="16.5" y="28" width="9" height="11" rx="4.5" fill="#0F294A" stroke="#ffffff" stroke-width="1.6"/>
-  <rect x="13.5" y="12" width="15" height="18" rx="7.5" fill="#F97316" stroke="#ffffff" stroke-width="1.6"/>
-  <rect x="7" y="10.2" width="28" height="3" rx="1.5" fill="#0F294A" stroke="#ffffff" stroke-width="1"/>
-  <circle cx="21" cy="21" r="4.6" fill="#0F294A" stroke="#ffffff" stroke-width="1.2"/>
-  <rect x="18.6" y="1.6" width="4.8" height="2.6" rx="1.3" fill="#FDE68A"/>
-</svg>`;
 
 @Component({
   selector: 'app-tracking-mapa',
@@ -161,6 +152,9 @@ const SVG_MOTO = `
             <div class="fc-data">
               @if (etaMin() > 0) {
                 <span class="fc-hora">≈ {{ etaHora() }}</span>
+              }
+              @if (textoParada(); as parada) {
+                <span class="fc-parada">{{ parada }}</span>
               }
               <span class="fc-meta">
                 <span class="fc-dist">{{ distanciaKm().toFixed(1) }} km</span>
@@ -602,6 +596,13 @@ const SVG_MOTO = `
         color: var(--ba-slate);
       }
 
+      .fc-parada {
+        font-size: 0.7rem;
+        font-weight: 800;
+        color: #c2410c;
+        white-space: nowrap;
+      }
+
       .fc-meta {
         display: inline-flex;
         align-items: center;
@@ -813,6 +814,26 @@ export class TrackingMapaComponent implements OnInit, OnDestroy, AfterViewInit {
   cargandoMapa = signal(true);
   errorMapa = signal('');
 
+  /** Progreso de la ruta multi-parada (null si el pedido no va en una ruta). */
+  rutaCliente = computed(() => this.pedido()?.ruta ?? null);
+
+  /** La ruta salió pero el motorizado aún entrega a otros clientes antes. */
+  esperandoOtrasParadas = computed(() => {
+    const r = this.rutaCliente();
+    return !!r && r.estadoRuta === 'EN_CURSO' && !r.esSiguiente && !this.estadoFinal();
+  });
+
+  /** "Parada 2 de 3" para la tarjeta flotante (solo rutas de varias paradas). */
+  textoParada = computed(() => {
+    const r = this.rutaCliente();
+    if (!r || r.totalParadas < 2 || this.estadoFinal()) return null;
+    if (r.estadoRuta === 'EN_CURSO') return `Parada ${r.paradaActual} de ${r.totalParadas}`;
+    return `Serás la parada ${r.paradaCliente} de ${r.totalParadas}`;
+  });
+
+  /** Momento en que llegó el último progreso de ruta (para animar entre polls). */
+  private rutaRecibidaEn = 0;
+
   private map?: google.maps.Map;
   private creandoMapa = false;
   private destruido = false;
@@ -899,6 +920,10 @@ export class TrackingMapaComponent implements OnInit, OnDestroy, AfterViewInit {
     if (!ped) return false;
     const est = (ped.estado || '').toUpperCase();
     if (est.includes('CANCELAD') || est.includes('SUSPENDID') || est.includes('RECHAZAD')) return false;
+    // En una ruta multi-parada la moto solo aparece cuando va hacia este
+    // cliente: así no se revela por dónde están los otros domicilios.
+    const r = this.rutaCliente();
+    if (r && (r.estadoRuta !== 'EN_CURSO' || !r.esSiguiente)) return false;
     // La moto aparece a partir de "Motorizado asignado" (paso >= 2).
     return this.pasoEfectivo() >= 2;
   });
@@ -906,6 +931,8 @@ export class TrackingMapaComponent implements OnInit, OnDestroy, AfterViewInit {
   /** La ruta (gris + naranja) solo se muestra a partir de "En camino" (paso >= 3). */
   mostrarRuta = computed(() => {
     if (this.tipoEntrega !== 'delivery') return false;
+    const r = this.rutaCliente();
+    if (r && (r.estadoRuta !== 'EN_CURSO' || !r.esSiguiente)) return false;
     return this.pasoEfectivo() >= 3;
   });
 
@@ -1380,6 +1407,7 @@ export class TrackingMapaComponent implements OnInit, OnDestroy, AfterViewInit {
             (data as any).longitudEntrega = this.coordsOverride.lng;
           }
           this.pedido.set(data);
+          if (data.ruta) this.rutaRecibidaEn = Date.now();
           const est = (data.estado || '').toUpperCase();
           this.sincronizarVisibilidadRuta();
 
@@ -1396,6 +1424,7 @@ export class TrackingMapaComponent implements OnInit, OnDestroy, AfterViewInit {
             this.mostrandoSimulacion.set(true);
             this.avanzarSimulacion();
           }
+          this.aplicarEtaRuta();
 
           const estFinal =
             est.includes('ENTREGAD') ||
@@ -1435,7 +1464,10 @@ export class TrackingMapaComponent implements OnInit, OnDestroy, AfterViewInit {
     const tope = this.topePorEstado();
     const topePaso = Math.floor((tope / 100) * (this.rutaSimulada.length - 1));
     let objetivo = topePaso;
-    if (this.fechaPedido && this.rutaSimulada.length > 0) {
+    const fracRuta = this.fraccionTramoRuta();
+    if (fracRuta != null) {
+      objetivo = Math.min(Math.floor(fracRuta * (this.rutaSimulada.length - 1)), topePaso);
+    } else if (this.fechaPedido && this.rutaSimulada.length > 0) {
       const elapsedMin = (Date.now() - msDesdeFecha(this.fechaPedido)) / 60000;
       const inicioViaje = MIN_CONFIRMADO + MIN_DESPACHO + MIN_MOTORIZADO;
       const tripMin = this.tripMinDesdeDistancia();
@@ -1452,6 +1484,32 @@ export class TrackingMapaComponent implements OnInit, OnDestroy, AfterViewInit {
       this.rutaSimulada[this.rutaSimulada.length - 1][1]
     );
     this.actualizarEta(restante);
+    this.aplicarEtaRuta();
+  }
+
+  /**
+   * Avance (0 a 1) del tramo botica -> cliente que se dibuja, a partir del
+   * progreso real de la ruta. El mapa del cliente siempre dibuja ese tramo
+   * (nunca el recorrido por otros domicilios), así que solo se usa la fracción.
+   * Devuelve null si el pedido no va en una ruta en curso.
+   */
+  private fraccionTramoRuta(): number | null {
+    const r = this.rutaCliente();
+    if (!r || r.estadoRuta !== 'EN_CURSO') return null;
+    if (!r.esSiguiente) return 0;
+    const base = Math.min(Math.max(r.progresoTramo || 0, 0), 1);
+    const etaMs = Math.max(1, r.etaMinutos ?? 1) * 60000;
+    const extra = (Date.now() - this.rutaRecibidaEn) / etaMs;
+    return Math.min(1, base + (1 - base) * Math.max(0, extra));
+  }
+
+  /** En ruta, el tiempo estimado lo calcula el backend (incluye las otras entregas). */
+  private aplicarEtaRuta(): void {
+    const r = this.rutaCliente();
+    if (!r || r.estadoRuta !== 'EN_CURSO' || this.estadoFinal()) return;
+    if (r.etaMinutos == null) return;
+    const transcurridoMin = (Date.now() - this.rutaRecibidaEn) / 60000;
+    this.etaMin.set(Math.max(1, Math.round(r.etaMinutos - transcurridoMin)));
   }
 
   private tripMinDesdeDistancia(): number {
@@ -1591,8 +1649,8 @@ export class TrackingMapaComponent implements OnInit, OnDestroy, AfterViewInit {
 
   private calcularCostoEnvio(): void {
     const distKm = this.distanciaKm();
-    const esUrgente = this.tipoEntrega === 'delivery';
-    this.costoEnvio.set(this.mapaService.costoEnvio(distKm, esUrgente));
+    const esDelivery = this.tipoEntrega === 'delivery';
+    this.costoEnvio.set(this.mapaService.costoEnvio(distKm, esDelivery, !!this.pedido()?.envioUrgente));
   }
 
   // ── Utilidades ────────────────────────────────────────────────────────────

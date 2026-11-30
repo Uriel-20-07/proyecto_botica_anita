@@ -162,7 +162,7 @@ public class PagoService {
     subtotal -= descuento.doubleValue();
 }
 
-        double costoEnvio = request.isEsUrgente() ? 5.0 : 0.0;
+        double costoEnvio = TarifaEnvio.costo(request.isEsUrgente(), request.isEnvioUrgente()).doubleValue();
         long amountInCents = Math.round((subtotal + costoEnvio) * 100);
         String moneda = "mxn"; // Forzamos la moneda nativa de tu cuenta de Stripe
 
@@ -274,8 +274,7 @@ public class PagoService {
     cuponRepository.save(cupon);
 }
 
-        double costoEnvio = request.isEsUrgente() ? 5.0 : 0.0;
-        totalFinal = totalFinal.add(BigDecimal.valueOf(costoEnvio));
+        totalFinal = totalFinal.add(TarifaEnvio.costo(request.isEsUrgente(), request.isEnvioUrgente()));
 
         boolean requiereReceta = false;
         if (recetasHabilitadas) {
@@ -299,6 +298,7 @@ public class PagoService {
         pedido.setTotal(totalFinal);
         pedido.setDireccionEnvio(request.getDireccionEnvio());
         pedido.setEsUrgente(request.isEsUrgente());
+        pedido.setEnvioUrgente(request.isEsUrgente() && request.isEnvioUrgente());
         pedido.setDistrito(request.getDistrito());
         // Coordenadas de entrega ya resueltas por validarCobertura (o enviadas por
         // el frontend). En recojo no se geocodifica nada: el mapa no aplica.

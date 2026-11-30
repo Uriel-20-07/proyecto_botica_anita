@@ -2,6 +2,7 @@ package com.example.demo.services;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
@@ -76,6 +77,15 @@ class TextoChatTest {
         assertTrue(TextoChat.prometeMostrarProductos("¡Claro que sí! Te muestro las opciones disponibles 😊"));
         assertTrue(TextoChat.prometeMostrarProductos("¡Claro que sí! Aquí tienes las opciones para el dolor de cabeza 😊"));
         assertTrue(TextoChat.prometeMostrarProductos("Aquí están los productos que encontré"));
+    }
+
+    @Test
+    void detectaLaRedireccionPrometidaSinFuncion() {
+        assertEquals("/carrito", TextoChat.rutaPrometida("Claro que sí, te llevo a tu carrito. 🛒"));
+        assertEquals("/pago", TextoChat.rutaPrometida("¡Perfecto! Te llevo a pagar 😊"));
+        assertEquals("/catalogo", TextoChat.rutaPrometida("Te llevo al catálogo para que veas todo"));
+        assertNull(TextoChat.rutaPrometida("Agregué el producto a tu carrito 🛒 ¿Qué te gustaría hacer ahora?"));
+        assertNull(TextoChat.rutaPrometida("El pago se puede hacer con Yape, Plin o tarjeta."));
     }
 
     @Test

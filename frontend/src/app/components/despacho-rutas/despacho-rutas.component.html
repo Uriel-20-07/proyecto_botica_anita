@@ -1,0 +1,194 @@
+<section class="despacho">
+  <header class="despacho-head">
+    <div>
+      <h2><i class="bi bi-signpost-split"></i> Despacho por rutas</h2>
+      <p>Selecciona varios pedidos de delivery, arma una sola ruta para el motorizado (en el orden más corto desde la botica) y marca cada parada al entregarla.</p>
+    </div>
+    <button type="button" class="btn-sec" (click)="cargar()" [disabled]="cargando()">
+      <i class="bi bi-arrow-clockwise" [class.girando]="cargando()"></i> Actualizar
+    </button>
+  </header>
+
+  @if (error()) {
+    <div class="msg msg-error" role="alert"><i class="bi bi-exclamation-circle"></i> {{ error() }}
+      <button type="button" class="msg-x" (click)="error.set(null)" aria-label="Cerrar">×</button></div>
+  }
+  @if (aviso()) {
+    <div class="msg msg-ok" role="status"><i class="bi bi-check-circle"></i> {{ aviso() }}</div>
+  }
+
+  <div class="despacho-grid">
+    <!-- Pedidos por despachar -->
+    <div class="bloque">
+      <div class="bloque-head">
+        <h3>Por despachar <span class="cuenta">{{ despachables().length }}</span></h3>
+        @if (despachables().length > 1) {
+          <button type="button" class="link" (click)="alternarTodos()">
+            {{ todosSeleccionados() ? 'Quitar selección' : 'Seleccionar todos' }}
+          </button>
+        }
+      </div>
+
+      @if (despachables().length === 0) {
+        <div class="vacio"><i class="bi bi-inbox"></i> No hay pedidos de delivery esperando despacho.</div>
+      } @else {
+        <ul class="lista-pedidos">
+          @for (p of despachables(); track p.idPedido) {
+            <li>
+              <label class="pedido" [class.sel]="estaSeleccionado(p.idPedido)" [class.urgente]="p.envioUrgente">
+                <input type="checkbox" [checked]="estaSeleccionado(p.idPedido)" (change)="alternar(p.idPedido)" />
+                <div class="pedido-info">
+                  <div class="pedido-top">
+                    <strong>#{{ p.idPedido }}</strong>
+                    <span class="tipo-envio" [class.urgente]="p.envioUrgente">
+                      @if (p.envioUrgente) {<i class="bi bi-lightning-charge-fill"></i> Urgente} @else {Envío}
+                    </span>
+                    <span class="cliente">{{ p.cliente }}</span>
+                    <span class="hace">{{ haceCuanto(p.fecha) }}</span>
+                  </div>
+                  <div class="dir"><i class="bi bi-geo-alt"></i> {{ p.direccionEnvio }}@if (p.distrito) {<span>, {{ p.distrito }}</span>}</div>
+                  @if (sinUbicacion(p)) {
+                    <div class="sin-ubic"><i class="bi bi-exclamation-triangle"></i> Se ubicará en el mapa al crear la ruta</div>
+                  }
+                </div>
+                <span class="monto">S/ {{ p.total | number:'1.2-2' }}</span>
+              </label>
+            </li>
+          }
+        </ul>
+      }
+
+      <div class="bloque-foot">
+        <span class="nota">Máx. {{ maxParadas }} paradas por ruta · los urgentes van primero</span>
+        <button type="button" class="btn-pri" [disabled]="cantidadSeleccion() === 0 || procesando()" (click)="crearRuta()">
+          <i class="bi bi-bezier2"></i>
+          {{ cantidadSeleccion() > 1 ? 'Crear ruta con ' + cantidadSeleccion() + ' paradas' : cantidadSeleccion() === 1 ? 'Despachar 1 pedido' : 'Crear ruta' }}
+        </button>
+      </div>
+    </div>
+
+    <!-- Rutas activas -->
+    <div class="bloque">
+      <div class="bloque-head">
+        <h3>Rutas activas <span class="cuenta">{{ rutas().length }}</span></h3>
+      </div>
+      @if (rutas().length === 0) {
+        <div class="vacio"><i class="bi bi-scooter"></i> No hay rutas planificadas ni en curso.</div>
+      } @else {
+        <ul class="lista-rutas">
+          @for (r of rutas(); track r.idRuta) {
+            <li>
+              <button type="button" class="ruta-card" (click)="abrirHoja(r)">
+                <div class="ruta-top">
+                  <strong>Ruta #{{ r.idRuta }}</strong>
+                  <span class="badge" [class.curso]="r.estado === 'EN_CURSO'">{{ estadoRuta(r) }}</span>
+                </div>
+                <div class="ruta-meta">
+                  <span><i class="bi bi-pin-map"></i> {{ r.paradas.length }} paradas</span>
+                  <span><i class="bi bi-check2-circle"></i> {{ r.entregadas }}/{{ r.paradas.length }} cerradas</span>
+                  <span><i class="bi bi-signpost"></i> {{ km(r.distanciaM) }}</span>
+                </div>
+                @if (r.motorizado; as m) {
+                  <div class="ruta-vivo"><span class="punto-vivo"></span> Va hacia #{{ m.haciaIdPedido }}@if (m.etaMinutos) {<span> · ~{{ m.etaMinutos }} min</span>}</div>
+                }
+                <div class="progreso"><div class="progreso-barra" [style.width.%]="r.paradas.length ? (r.entregadas / r.paradas.length) * 100 : 0"></div></div>
+                <span class="ver">Ver hoja de ruta <i class="bi bi-chevron-right"></i></span>
+              </button>
+            </li>
+          }
+        </ul>
+      }
+    </div>
+  </div>
+</section>
+
+<!-- Hoja de ruta -->
+@if (rutaAbierta(); as ruta) {
+  <div class="hoja-backdrop" (click)="cerrarHoja()"></div>
+  <div class="hoja" role="dialog" aria-modal="true" [attr.aria-label]="'Hoja de ruta ' + ruta.idRuta">
+    <header class="hoja-head">
+      <div>
+        <h3>Hoja de ruta #{{ ruta.idRuta }} <span class="badge" [class.curso]="ruta.estado === 'EN_CURSO'">{{ estadoRuta(ruta) }}</span></h3>
+        <p>{{ ruta.paradas.length }} paradas · {{ km(ruta.distanciaM) }} · aprox. {{ minutos(ruta.duracionS) }} (incluye entregas)</p>
+        @if (ruta.motorizado) {
+          <p class="en-vivo"><span class="punto-vivo"></span> Recorrido en vivo · posición estimada por tiempo, se actualiza al marcar cada parada</p>
+        }
+      </div>
+      <button type="button" class="hoja-x" (click)="cerrarHoja()" aria-label="Cerrar hoja de ruta"><i class="bi bi-x-lg"></i></button>
+    </header>
+
+    @if (error()) {
+      <div class="msg msg-error hoja-msg" role="alert"><i class="bi bi-exclamation-circle"></i> {{ error() }}</div>
+    }
+
+    <div class="hoja-cuerpo">
+      <app-ruta-mapa class="hoja-mapa" [ruta]="ruta"></app-ruta-mapa>
+
+      <div class="hoja-lista">
+        <div class="parada salida">
+          <span class="num tienda">B</span>
+          <div class="parada-info"><strong>Botica Anita</strong><span class="dir">Punto de salida</span></div>
+        </div>
+
+        @for (p of ruta.paradas; track p.idPedido; let i = $index, primero = $first, ultimo = $last) {
+          <div class="parada" [class.cerrada]="cerrada(p)" [class.actual]="esActual(ruta, p)" [class.urgente]="p.envioUrgente">
+            <span class="num" [class]="'num ' + claseParada(p)">{{ p.ordenParada ?? i + 1 }}</span>
+            <div class="parada-info">
+              <div class="parada-top">
+                <strong>#{{ p.idPedido }} · {{ p.cliente }}
+                  <span class="tipo-envio" [class.urgente]="p.envioUrgente">@if (p.envioUrgente) {<i class="bi bi-lightning-charge-fill"></i> Urgente} @else {Envío}</span>
+                </strong>
+                <span class="estado" [class]="'estado ' + claseParada(p)">{{ estadoParada(p) }}</span>
+              </div>
+              <span class="dir">{{ p.direccionEnvio }}@if (p.distrito) {<span>, {{ p.distrito }}</span>}</span>
+              <span class="monto-p">S/ {{ p.total | number:'1.2-2' }} · {{ p.metodoPago }}</span>
+              @if (esActual(ruta, p)) {
+                <span class="va-aqui"><i class="bi bi-scooter"></i> El motorizado va hacia esta parada@if (ruta.motorizado?.etaMinutos; as eta) {<span> · llega en ~{{ eta }} min</span>}</span>
+              }
+
+              @if (ruta.estado === 'EN_CURSO' && !cerrada(p)) {
+                @if (confirmando()?.idPedido === p.idPedido) {
+                  <div class="confirmar">
+                    <span>¿Marcar #{{ p.idPedido }} como {{ textoAccion(confirmando()!.accion) }}?</span>
+                    <button type="button" class="btn-pri sm" [disabled]="procesando()" (click)="confirmarParada()">Sí, confirmar</button>
+                    <button type="button" class="btn-sec sm" (click)="confirmando.set(null)">No</button>
+                  </div>
+                } @else {
+                  <div class="acciones">
+                    <button type="button" class="btn-ok sm" (click)="pedirConfirmacion(p.idPedido, 'entregar')"><i class="bi bi-check2"></i> Entregado</button>
+                    <button type="button" class="btn-warn sm" (click)="pedirConfirmacion(p.idPedido, 'suspender')" title="No había nadie en la dirección"><i class="bi bi-exclamation-triangle"></i> Suspendido</button>
+                    <button type="button" class="btn-ko sm" (click)="pedirConfirmacion(p.idPedido, 'cancelar')" title="Receta médica incorrecta"><i class="bi bi-x-octagon"></i> Cancelado</button>
+                  </div>
+                }
+              }
+            </div>
+            @if (ruta.estado === 'PLANIFICADA') {
+              <div class="mover">
+                <button type="button" (click)="mover(i, -1)" [disabled]="primero || procesando()" aria-label="Subir parada"><i class="bi bi-chevron-up"></i></button>
+                <button type="button" (click)="mover(i, 1)" [disabled]="ultimo || procesando()" aria-label="Bajar parada"><i class="bi bi-chevron-down"></i></button>
+              </div>
+            }
+          </div>
+        }
+      </div>
+    </div>
+
+    <footer class="hoja-pie">
+      @if (linkGoogle(); as link) {
+        <a class="btn-sec" [href]="link" target="_blank" rel="noopener"><i class="bi bi-google"></i> Abrir en Google Maps</a>
+      }
+      @if (ruta.estado === 'PLANIFICADA') {
+        @if (confirmandoDeshacer()) {
+          <span class="confirmar-inline">¿Deshacer la ruta?
+            <button type="button" class="btn-ko sm" [disabled]="procesando()" (click)="deshacer()">Sí, deshacer</button>
+            <button type="button" class="btn-sec sm" (click)="confirmandoDeshacer.set(false)">No</button>
+          </span>
+        } @else {
+          <button type="button" class="btn-sec" (click)="confirmandoDeshacer.set(true)" [disabled]="procesando()"><i class="bi bi-arrow-counterclockwise"></i> Deshacer ruta</button>
+        }
+        <button type="button" class="btn-sec" (click)="optimizar()" [disabled]="procesando()"><i class="bi bi-magic"></i> Optimizar orden</button>
+        <button type="button" class="btn-pri" (click)="iniciar()" [disabled]="procesando()"><i class="bi bi-send"></i> Iniciar ruta</button>
+      }
+    </footer>
+  </div>
+}

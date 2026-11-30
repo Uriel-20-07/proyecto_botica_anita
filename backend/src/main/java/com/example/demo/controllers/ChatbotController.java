@@ -211,6 +211,18 @@ public class ChatbotController {
             r = interpretar(callGemini(buildGeminiPayload(contents, filtros, mostrados, true)));
         }
 
+        // Salvaguarda: el modelo dice "te llevo a tu carrito" pero no llama a "redirigir", y el cliente se queda
+        // en la misma página. Se convierte en la redirección que prometió.
+        if (r.llamada() == null) {
+            String ruta = TextoChat.rutaPrometida(r.texto());
+            if (ruta != null) {
+                log.warn("[Chatbot] El modelo prometió llevar a {} sin redirigir; se redirige igual. Texto: {}", ruta, r.texto());
+                ChatResponse respuesta = ChatResponse.texto(r.texto());
+                respuesta.setFunctionCall(new HashMap<>(Map.of("name", "redirigir", "args", Map.of("ruta", ruta))));
+                return respuesta;
+            }
+        }
+
         if (r.llamada() == null) {
             if (r.texto().isEmpty()) {
                 return conGuia("Mmm, no logré entender bien 😅 ¿Me lo cuentas con otras palabras? "

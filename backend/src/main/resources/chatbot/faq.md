@@ -9,14 +9,16 @@
 - Correo: boticaanita1980@gmail.com.
 
 ## Cómo hacer un pedido
-Se inicia sesión o se crea una cuenta, se buscan los productos en el catálogo (o se los pide a SofIA), se agregan al carrito y se completa el pago eligiendo recojo en tienda o delivery. Al final llega un correo de confirmación. Se pueden agregar hasta 10 unidades de un mismo producto, siempre que haya stock disponible.
+Se inicia sesión o se crea una cuenta, se buscan los productos en el catálogo (o se los pide a SofIA), se agregan al carrito y se completa el pago eligiendo recojo en tienda, envío o envío urgente. Al final llega un correo de confirmación. Se pueden agregar hasta 10 unidades de un mismo producto, siempre que haya stock disponible.
 
 ## Métodos de pago
 Tarjeta de crédito o débito (procesada por Stripe), Yape, Plin y SIP. La botica no almacena el número de la tarjeta.
 
 ## Envíos
 - Recojo en tienda: gratis.
-- Delivery a domicilio: S/ 5.00. El costo se suma al total y se elige al momento de pagar.
+- Envío a domicilio: S/ 5.00.
+- Envío urgente a domicilio: S/ 10.00. Tiene prioridad: el pedido sale antes que los envíos normales en la ruta del repartidor.
+- La opción de entrega (recojo, envío o envío urgente) se elige al momento de pagar y su costo se suma al total.
 - Zona de cobertura: el delivery llega solo al distrito de Independencia. Al pagar, el sistema verifica la dirección; si queda fuera de la zona, se puede elegir el recojo en tienda.
 - Tiempo de entrega: depende de la distancia entre la botica y el domicilio, por eso no hay un plazo fijo. No se deben prometer tiempos ni horas de llegada.
 - Seguimiento: en "Mis pedidos" se ve el estado de la compra (pagado, en camino o entregado) y, cuando va en camino, el recorrido del repartidor en el mapa.

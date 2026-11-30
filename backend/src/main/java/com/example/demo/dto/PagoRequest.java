@@ -11,7 +11,10 @@ public class PagoRequest {
     private Double latitudEntrega;
     private Double longitudEntrega;
     private String codigoCupon;
+    /** true = envío a domicilio; false = recojo en tienda (nombre histórico). */
     private boolean esUrgente;
+    /** Con esUrgente = true: envío urgente con prioridad (S/ 10) en vez de envío normal (S/ 5). */
+    private boolean envioUrgente;
     private Integer idReceta;
 
     private String numeroCelular;
