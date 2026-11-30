@@ -16,6 +16,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.RoundingMode;
 import java.math.BigDecimal;
+import java.time.Duration;
+import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
@@ -44,6 +46,8 @@ public class PagoService {
     private EmailService emailService;
     @Autowired
     private DetalleCarritoRepository detalleCarritoRepository;
+    @Autowired
+    private HorarioAtencion horarioAtencion;
 
     @Value("${app.carrito.reserva.horas:2}")
     private long horasReserva;
@@ -133,6 +137,8 @@ public class PagoService {
         if (carrito.getDetalles().isEmpty())
             throw new RuntimeException("Carrito vacío.");
 
+        momentoValidoParaHorario(request);
+
         // La cobertura de 2 km solo aplica al delivery (envío a domicilio).
         // El recojo en tienda es gratis y no tiene radio de entrega.
         if (request.isEsUrgente()) {
@@ -187,6 +193,10 @@ public class PagoService {
         Carrito carrito = carritoService.obtenerOCrearCarrito(idUsuario);
         if (carrito.getDetalles().isEmpty())
             throw new RuntimeException("Carrito vacío.");
+
+        // Horario de atención: la opción de entrega debe estar disponible ahora (o hace
+        // unos minutos, si el cliente empezó a pagar justo antes del cambio de franja).
+        Instant momentoHorario = momentoValidoParaHorario(request);
 
         // Validar reservas: si la línea ya fue marcada EXPIRADA (stock liberado),
         // se intenta reservar de nuevo. Si sigue ACTIVA pero pasó la hora, la
@@ -299,6 +309,8 @@ public class PagoService {
         pedido.setDireccionEnvio(request.getDireccionEnvio());
         pedido.setEsUrgente(request.isEsUrgente());
         pedido.setEnvioUrgente(request.isEsUrgente() && request.isEnvioUrgente());
+        // Fuera del horario queda programado (recojo 7:00 a. m., delivery 7:30 a. m.).
+        pedido.setDisponibleDesde(HorarioAtencion.disponibleDesdeUtc(momentoHorario, request.isEsUrgente()));
         pedido.setDistrito(request.getDistrito());
         // Coordenadas de entrega ya resueltas por validarCobertura (o enviadas por
         // el frontend). En recojo no se geocodifica nada: el mapa no aplica.
@@ -350,11 +362,35 @@ public class PagoService {
         // nunca toca entidades JPA ni el EntityManager (evita LazyInitializationException).
         PedidoEmailDTO emailDto = PedidoEmailDTO.from(
                 pedido, usuario, detallesGuardados, request.getCodigoCupon(), nroBoleta);
+        // Recojo pagado entre las 10:50 y las 10:59 p. m.: tiene 10 minutos para recogerlo.
+        if (HorarioAtencion.esRecojoDeUltimoMomento(momentoHorario, request.isEsUrgente())) {
+            emailDto.setPlazoRecojo(pedido.getFecha().plusMinutes(HorarioAtencion.MINUTOS_RECOJO_ULTIMO_MOMENTO));
+        }
 
         // El pedido y el stock ya quedaron guardados de forma síncrona.
         // El correo se dispara después del commit y en otro hilo, así la
         // respuesta al cliente no espera al SMTP.
         enviarCorreoConfirmacion(emailDto);
+    }
+
+    /** Margen para un pago que empezó justo antes de un cambio de franja (p. ej. la tarjeta se cobró a las 9:59 p. m.). */
+    private static final Duration GRACIA_HORARIO = Duration.ofMinutes(5);
+
+    /**
+     * Comprueba que la opción de entrega se pueda elegir ahora, o hace unos minutos (margen de gracia).
+     * Devuelve el instante con el que se calcula el horario del pedido.
+     */
+    private Instant momentoValidoParaHorario(PagoRequest request) {
+        Instant ahora = horarioAtencion.ahora();
+        if (HorarioAtencion.motivoNoDisponible(ahora, request.isEsUrgente(), request.isEnvioUrgente()) == null) {
+            return ahora;
+        }
+        Instant antes = ahora.minus(GRACIA_HORARIO);
+        if (HorarioAtencion.motivoNoDisponible(antes, request.isEsUrgente(), request.isEnvioUrgente()) == null) {
+            return antes;
+        }
+        throw new RuntimeException(
+                HorarioAtencion.motivoNoDisponible(ahora, request.isEsUrgente(), request.isEnvioUrgente()));
     }
 
     private void enviarCorreoConfirmacion(PedidoEmailDTO emailDto) {

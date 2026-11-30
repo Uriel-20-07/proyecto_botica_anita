@@ -154,6 +154,19 @@ public class Pedido {
     @Column(name = "envio_urgente")
     private Boolean envioUrgente;
 
+    /**
+     * Pedido programado (UTC): hecho fuera del horario de atención, se atiende
+     * desde esta hora (recojo 7:00 a. m., delivery 7:30 a. m. de Lima). Un recojo
+     * no recogido a tiempo al cierre también se reprograma aquí. null = de inmediato.
+     */
+    @Column(name = "disponible_desde")
+    private LocalDateTime disponibleDesde;
+
+    /** true si el pedido aún no se puede atender (programado para más tarde). */
+    public boolean estaProgramado(LocalDateTime ahoraUtc) {
+        return disponibleDesde != null && ahoraUtc.isBefore(disponibleDesde);
+    }
+
     /** true si es delivery con prioridad urgente pagada. */
     public boolean esEnvioPrioritario() {
         return esUrgente && Boolean.TRUE.equals(envioUrgente);

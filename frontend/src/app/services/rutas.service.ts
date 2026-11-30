@@ -19,6 +19,8 @@ export interface ParadaRuta {
   cliente: string;
   /** Envío urgente pagado (S/ 10): prioridad en la ruta. */
   envioUrgente?: boolean;
+  /** UTC: pedido hecho fuera de horario, se atiende desde esta hora (null = de inmediato). */
+  disponibleDesde?: string | null;
 }
 
 export type EstadoRuta = 'PLANIFICADA' | 'EN_CURSO' | 'FINALIZADA' | 'CANCELADA';
@@ -46,6 +48,8 @@ export interface RutaDespacho {
   entregadas: number;
   /** Posición estimada del motorizado (solo con la ruta en curso). */
   motorizado?: MotorizadoRuta | null;
+  /** UTC: con paradas programadas, la ruta no puede salir antes de esta hora. */
+  saleDesde?: string | null;
 }
 
 export type AccionParada = 'entregar' | 'suspender' | 'cancelar';

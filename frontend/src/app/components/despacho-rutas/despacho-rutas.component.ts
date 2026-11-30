@@ -11,7 +11,8 @@ import {
   paradaCerrada,
   urlGoogleMaps,
 } from '../../services/rutas.service';
-import { fechaComoDate } from '../../services/fecha-util';
+import { fechaComoDate, msDesdeFecha } from '../../services/fecha-util';
+import { horaLima } from '../../services/horario.service';
 
 /** Máximo de paradas por ruta (igual que el backend). */
 const MAX_PARADAS = 10;
@@ -260,6 +261,11 @@ export class DespachoRutasComponent implements OnInit, OnDestroy {
 
   textoAccion(accion: AccionParada): string {
     return accion === 'entregar' ? 'entregado' : accion === 'suspender' ? 'suspendido (no había nadie)' : 'cancelado';
+  }
+
+  /** "7:30 a. m." si la fecha UTC todavía no llega (pedido programado / ruta que aún no puede salir). */
+  desdeFuturo(fecha: string | null | undefined): string {
+    return fecha && msDesdeFecha(fecha) > Date.now() ? horaLima(fecha) : '';
   }
 
   km(m: number | null): string {

@@ -68,6 +68,7 @@ public class PedidoController {
                 map.put("metodoPago", pedido.getMetodoPago());
                 map.put("esUrgente", pedido.isEsUrgente());
                 map.put("envioUrgente", pedido.esEnvioPrioritario());
+                map.put("disponibleDesde", pedido.getDisponibleDesde());
                 // Coordenadas ya resueltas en el backend: permiten estimar el
                 // tiempo y dibujar el seguimiento sin geocodificar de nuevo.
                 map.put("latitudEntrega", pedido.getLatitudEntrega());

@@ -15,6 +15,7 @@ import {
   MIN_ENTREGA_EXTRA,
 } from '../../services/mapa-ruta.service';
 import { msDesdeFecha, fechaComoDate } from '../../services/fecha-util';
+import { horaLima } from '../../services/horario.service';
 import { CONTACTO } from '../soporte/contacto';
 
 @Component({
@@ -55,6 +56,19 @@ export class SeguimientoPedidoComponent implements OnInit, OnDestroy {
   avisoRuta = computed<{ titulo: string; detalle: string; siguiente: boolean } | null>(() => {
     const r = this.ruta();
     const est = (this.pedido()?.estado || '').toUpperCase();
+    // Pedido hecho fuera del horario de atención: se atiende desde las 7:00 / 7:30 a. m.
+    const desde = this.pedido()?.disponibleDesde as string | null | undefined;
+    const cerrado = est.includes('COMPLETAD') || est.includes('ENTREGAD') || est.includes('CANCELAD') || est.includes('SUSPENDID');
+    if (desde && !cerrado && msDesdeFecha(desde) > Date.now() && !this.especial()) {
+      const hora = horaLima(desde);
+      return {
+        titulo: 'Pedido programado para la mañana',
+        detalle: this.pedido()?.esUrgente === false
+          ? `Lo recibimos fuera del horario de atención. Podrás recogerlo en la tienda desde las ${hora}.`
+          : `Lo recibimos fuera del horario de atención. Saldrá hacia tu dirección desde las ${hora}.`,
+        siguiente: false,
+      };
+    }
     if (!r || this.especial() || est.includes('COMPLETAD') || est.includes('ENTREGAD')) return null;
     const varias = r.totalParadas > 1;
     if (r.estadoRuta === 'PLANIFICADA') {

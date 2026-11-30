@@ -98,8 +98,10 @@ public class PedidoTrackingService {
         // hasta que el personal lo incluya en una ruta y la inicie
         // (RutaDespachoService.iniciar envía el correo "en camino").
         // Recojo: sigue pasando a LISTO_RECOJO tras el minuto de preparación.
+        // Un recojo programado (hecho fuera de horario) recién está listo desde las 7:00 a. m.
         if (!urgente && (estado.equals("PAGADO") || estado.equals("CONFIRMADO"))
-                && segundos >= MIN_PREVIOS * 60) {
+                && segundos >= MIN_PREVIOS * 60
+                && !pedido.estaProgramado(LocalDateTime.now(ZoneOffset.UTC))) {
             pedido.setEstado("LISTO_RECOJO");
             cambio = true;
         }

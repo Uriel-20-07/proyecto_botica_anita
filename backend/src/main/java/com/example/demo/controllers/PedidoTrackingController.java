@@ -72,6 +72,7 @@ public class PedidoTrackingController {
                     response.put("distrito", actualizado.getDistrito());
                     response.put("esUrgente", actualizado.isEsUrgente());
                     response.put("envioUrgente", actualizado.esEnvioPrioritario());
+                    response.put("disponibleDesde", actualizado.getDisponibleDesde());
                     response.put("latitudEntrega", actualizado.getLatitudEntrega());
                     response.put("longitudEntrega", actualizado.getLongitudEntrega());
                     response.put("latitudRepartidor", actualizado.getLatitudRepartidor());

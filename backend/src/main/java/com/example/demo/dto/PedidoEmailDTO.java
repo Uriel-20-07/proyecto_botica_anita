@@ -35,6 +35,10 @@ public class PedidoEmailDTO {
     private String direccionEnvio;
     private boolean esUrgente;
     private boolean envioUrgente;
+    /** Pedido programado: se atiende desde esta hora (UTC). null = de inmediato. */
+    private LocalDateTime disponibleDesde;
+    /** Recojo de último momento: debe recogerse antes de esta hora (UTC). */
+    private LocalDateTime plazoRecojo;
     private String distrito;
     private String metodoPago;
     private BigDecimal total;
@@ -99,6 +103,7 @@ public class PedidoEmailDTO {
                 .direccionEnvio(pedido != null ? pedido.getDireccionEnvio() : null)
                 .esUrgente(pedido != null && pedido.isEsUrgente())
                 .envioUrgente(pedido != null && pedido.esEnvioPrioritario())
+                .disponibleDesde(pedido != null ? pedido.getDisponibleDesde() : null)
                 .distrito(pedido != null ? pedido.getDistrito() : null)
                 .metodoPago(pedido != null ? pedido.getMetodoPago() : null)
                 .total(pedido != null ? pedido.getTotal() : null)

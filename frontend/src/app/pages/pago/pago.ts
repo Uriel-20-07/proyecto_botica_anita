@@ -12,6 +12,7 @@ import { AuthService } from '../../services/auth.service';
 import { RecetasService, RecetaMedica } from '../../services/recetas.service';
 import { PromocionService, PromoAplicada, Promocion } from '../../services/promocion.service';
 import { MapaRutaService, RADIO_COBERTURA_KM, BOTICA_ANITA } from '../../services/mapa-ruta.service';
+import { HorarioService, HorarioActual, OpcionEntrega, horaLima } from '../../services/horario.service';
 import { MapaEntregaComponent, UbicacionEntrega } from '../../components/mapa-entrega/mapa-entrega.component';
 import { environment } from '../../../environments/environment';
 
@@ -105,6 +106,7 @@ export class PagoComponent implements OnInit, OnDestroy, AfterViewChecked {
   }
 
   elegirEntrega(opcion: 'recojo' | 'envio' | 'urgente'): void {
+    if (!this.opcionDisponible(opcion)) return;
     const eraDelivery = !!this.formPago.esUrgente;
     this.formPago.esUrgente = opcion !== 'recojo';
     this.formPago.envioUrgente = opcion === 'urgente';
@@ -280,8 +282,62 @@ export class PagoComponent implements OnInit, OnDestroy, AfterViewChecked {
     private readonly authService: AuthService,
     private readonly recetasService: RecetasService,
     private readonly mapaService: MapaRutaService,
-    private readonly promocionService: PromocionService
+    private readonly promocionService: PromocionService,
+    private readonly horarioService: HorarioService
   ) {}
+
+  // --- HORARIO DE ATENCIÓN ---
+  horario: HorarioActual | null = null;
+  private horarioTimer?: ReturnType<typeof setTimeout>;
+
+  /** Consulta qué opciones de entrega se pueden elegir ahora y vuelve a consultar al cambiar de franja. */
+  private cargarHorario(): void {
+    if (this.horarioTimer) clearTimeout(this.horarioTimer);
+    this.horarioService.actual().subscribe({
+      next: (h) => {
+        this.horario = h;
+        // Cada minuto, o justo después del próximo cambio de franja si llega antes.
+        const ms = Math.min(60, Math.max(1, h.segundosHastaCambio) + 2) * 1000;
+        this.horarioTimer = setTimeout(() => this.cargarHorario(), ms);
+      },
+      // Si falla, no se bloquea nada en pantalla: el backend valida igual al pagar.
+      error: () => { this.horarioTimer = setTimeout(() => this.cargarHorario(), 60000); }
+    });
+  }
+
+  private codigoOpcion(op: 'recojo' | 'envio' | 'urgente'): OpcionEntrega {
+    return op === 'recojo' ? 'RECOJO' : op === 'envio' ? 'ENVIO' : 'URGENTE';
+  }
+
+  opcionDisponible(op: 'recojo' | 'envio' | 'urgente'): boolean {
+    return !this.horario || this.horario.opciones.includes(this.codigoOpcion(op));
+  }
+
+  /** Texto bajo una opción deshabilitada por el horario. */
+  motivoOpcion(op: 'recojo' | 'envio' | 'urgente'): string {
+    if (this.opcionDisponible(op) || !this.horario) return '';
+    return this.horario.franja === 'NOCTURNA'
+      ? 'Disponible de 7:00 a. m. a 10:00 p. m.'
+      : 'Disponible de 7:00 a. m. a 11:00 p. m.';
+  }
+
+  /** Aviso del horario para la opción elegida (pedido programado o recojo de último momento). */
+  get avisoHorario(): string {
+    const h = this.horario;
+    if (!h) return '';
+    if (h.franja === 'CERRADO') {
+      return this.formPago.esUrgente
+        ? `Estamos fuera del horario de atención. Tu envío saldrá mañana desde las ${horaLima(h.deliveryDesde)}.`
+        : `Estamos fuera del horario de atención. Podrás recoger tu pedido mañana desde las ${horaLima(h.recojoDesde)}.`;
+    }
+    if (h.franja === 'NOCTURNA') {
+      if (!this.formPago.esUrgente && h.segundosHastaCambio <= 600) {
+        return 'Estamos por cerrar: tendrás 10 minutos para recoger tu pedido. Si no llegas, estará disponible mañana desde las 7:00 a. m.';
+      }
+      return h.mensaje ?? '';
+    }
+    return '';
+  }
 
   async ngOnInit() {
     // 1. Verificar si el usuario está autenticado, si no, redirigir al login
@@ -290,6 +346,8 @@ export class PagoComponent implements OnInit, OnDestroy, AfterViewChecked {
       this.router.navigate(['/login']); // Redirigir si no hay sesión
       return;
     }
+
+    this.cargarHorario();
 
     // Mantener la página sincronizada con el carrito real del servidor.
     // Si una reserva de 2 h vence mientras el usuario está aquí, el backend
@@ -340,6 +398,7 @@ export class PagoComponent implements OnInit, OnDestroy, AfterViewChecked {
   }
 
   ngOnDestroy(): void {
+    if (this.horarioTimer) clearTimeout(this.horarioTimer);
     this.cartSub?.unsubscribe();
     this.promosSub?.unsubscribe();
     if (this.redireccionTimer) clearTimeout(this.redireccionTimer);
@@ -747,6 +806,13 @@ calcularTotales() {
   async ejecutarPago() {
     if (this.procesandoPago) return;
     this.mensajeError = '';
+
+    if (!this.opcionDisponible(this.opcionEntrega)) {
+      this.mensajeError = this.horario?.franja === 'NOCTURNA'
+        ? 'Desde las 10:00 p. m. solo puedes elegir recojo en tienda o envío urgente.'
+        : 'Fuera del horario de atención el envío urgente no está disponible. Elige recojo en tienda o envío.';
+      return;
+    }
 
     if (!this.formPago.distrito) { this.mensajeError = 'Selecciona el distrito.'; return; }
 

@@ -30,6 +30,8 @@ export interface TrackingResponseDTO {
   direccionEnvio: string;
   distrito: string;
   esUrgente: boolean;
+  /** UTC: pedido programado (hecho fuera de horario). */
+  disponibleDesde?: string | null;
   /** Envío urgente pagado (S/ 10, prioridad en ruta). */
   envioUrgente?: boolean;
   latitudEntrega: number;

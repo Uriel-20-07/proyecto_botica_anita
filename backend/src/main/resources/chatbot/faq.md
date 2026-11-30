@@ -4,6 +4,8 @@
 - Dirección de la tienda: Av. Los Jazmines 410, Independencia, Lima.
 - Horario de la tienda (atención presencial): lunes a domingo, de 7:00 a. m. a 11:00 p. m.
 - Horario de pedidos por la página web (delivery): lunes a domingo, de 7:00 a. m. a 10:00 p. m.
+- De 10:00 p. m. a 11:00 p. m. solo se puede elegir recojo en tienda o envío urgente. Si se paga un recojo desde las 10:50 p. m., hay 10 minutos para recogerlo; si no, queda disponible al día siguiente desde las 7:00 a. m.
+- De 11:00 p. m. a 7:00 a. m. se puede comprar con recojo en tienda o envío (el envío urgente no está disponible). El pedido se atiende al día siguiente: recojo desde las 7:00 a. m. y envío desde las 7:30 a. m.
 - WhatsApp: 923 482 010.
 - Teléfono: (01) 5345874.
 - Correo: boticaanita1980@gmail.com.

@@ -162,6 +162,7 @@ public class EmailService {
         StringBuilder cuerpo = new StringBuilder()
                 .append(saludo(dto.getNombreCliente()))
                 .append(parrafo("¡Muchas gracias por tu compra! Tu pago se procesó con éxito."))
+                .append(avisoHorario(dto))
                 .append(cajaDatos(datos.toString()))
                 .append(tablaProductos(itemsDe(dto)))
                 .append(resumen(itemsDe(dto), envio, dto.isEsUrgente() ? null : "Gratis",
@@ -373,6 +374,51 @@ public class EmailService {
     static String saludo(String nombre) {
         String limpio = nombre == null ? "" : nombre.trim();
         return parrafo(limpio.isEmpty() ? "Hola," : "Hola <strong>" + esc(limpio) + "</strong>,");
+    }
+
+    /** Aviso destacado del horario: recojo de último momento (10 minutos) o pedido programado para mañana. */
+    static String avisoHorario(PedidoEmailDTO dto) {
+        if (dto.getPlazoRecojo() != null) {
+            return aviso("⏰ Tienes " + HorarioAtencion.MINUTOS_RECOJO_ULTIMO_MOMENTO + " minutos para recoger tu pedido",
+                    "Recógelo en la tienda antes de las <strong>" + HorarioAtencion.horaLima(dto.getPlazoRecojo())
+                            + "</strong>. Si no alcanzas a llegar, no te preocupes: tu pedido estará disponible "
+                            + "mañana desde las <strong>7:00 a. m.</strong>");
+        }
+        if (dto.getDisponibleDesde() != null) {
+            String hora = HorarioAtencion.horaLima(dto.getDisponibleDesde());
+            return aviso("🌙 Recibimos tu pedido fuera del horario de atención",
+                    dto.isEsUrgente()
+                            ? "Tu envío saldrá mañana a primera hora: desde las <strong>" + hora + "</strong>."
+                            : "Podrás recogerlo en la tienda mañana desde las <strong>" + hora + "</strong>.");
+        }
+        return "";
+    }
+
+    static String aviso(String titulo, String html) {
+        return "<div style='margin:0 0 16px;padding:14px 16px;border-radius:12px;background:#fff7ed;"
+                + "border-left:4px solid " + NARANJA + ";'>"
+                + "<p style='margin:0 0 6px;font-weight:800;color:" + NARANJA + ";font-size:15px;'>" + titulo + "</p>"
+                + "<p style='margin:0;color:" + TEXTO + ";font-size:14px;line-height:1.5;'>" + html + "</p></div>";
+    }
+
+    /** El cliente no recogió a tiempo su pedido de último momento: queda para mañana a las 7:00 a. m. */
+    @Async("emailTaskExecutor")
+    public void sendRecojoReprogramadoEmail(PedidoEmailDTO dto) {
+        if (dto == null) {
+            return;
+        }
+        String hora = HorarioAtencion.horaLima(dto.getDisponibleDesde());
+        StringBuilder datos = new StringBuilder()
+                .append(filaDato("N.º de pedido", "#" + esc(dto.getNumeroPedido())))
+                .append(filaDato("Disponible desde", "Mañana, " + esc(hora)));
+        String cuerpo = saludo(dto.getNombreCliente())
+                + parrafo("La tienda ya cerró y tu pedido no alcanzó a recogerse. No pasa nada: lo guardamos para ti.")
+                + cajaDatos(datos.toString())
+                + parrafo("Puedes recogerlo mañana desde las <strong>" + esc(hora) + "</strong> en la tienda.")
+                + ayuda() + despedida();
+        enviarSeguro(dto.getDestinatario(), "Tu pedido #" + dto.getNumeroPedido() + " te espera mañana - BoticaAnita",
+                plantilla("Tu pedido te espera mañana", AZUL_INICIO, AZUL_FIN, cuerpo, "Pedido reprogramado."),
+                "reprogramación del recojo " + dto.getNumeroPedido());
     }
 
     static String parrafo(String html) {

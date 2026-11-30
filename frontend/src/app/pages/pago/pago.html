@@ -46,39 +46,51 @@
 
         <!-- Selector de Tipo de Envío -->
         <div class="envio-tipo-selector" style="display: flex; gap: 1rem; margin-bottom: 1.5rem;">
-          <label
+          <label [style.opacity]="opcionDisponible('recojo') ? 1 : 0.5" [style.cursor]="opcionDisponible('recojo') ? 'pointer' : 'not-allowed'"
             style="flex: 1; display: flex; align-items: center; gap: 0.5rem; padding: 12px; border: 1px solid rgba(26, 42, 74, 0.12); border-radius: 12px; cursor: pointer; background: white;"
             [style.borderColor]="opcionEntrega === 'recojo' ? '#1a2e4a' : 'rgba(26, 42, 74, 0.12)'"
             [style.background]="opcionEntrega === 'recojo' ? '#f8fafc' : 'white'">
-            <input type="radio" name="tipoEnvio" [checked]="opcionEntrega === 'recojo'"
+            <input type="radio" name="tipoEnvio" [checked]="opcionEntrega === 'recojo'" [disabled]="!opcionDisponible('recojo')"
               (change)="elegirEntrega('recojo')" style="accent-color: #1a2e4a;" />
             <div style="display: flex; flex-direction: column;">
               <span style="font-weight: 700; font-size: 0.9rem; color: #1a2e4a;">Recojo en Tienda</span>
               <span style="font-size: 0.75rem; color: #64748b;">Gratis</span>
+              <span *ngIf="motivoOpcion('recojo')" style="font-size: 0.72rem; color: #b45309; font-weight: 600;">{{ motivoOpcion('recojo') }}</span>
             </div>
           </label>
-          <label
+          <label [style.opacity]="opcionDisponible('envio') ? 1 : 0.5" [style.cursor]="opcionDisponible('envio') ? 'pointer' : 'not-allowed'"
             style="flex: 1; display: flex; align-items: center; gap: 0.5rem; padding: 12px; border: 1px solid rgba(26, 42, 74, 0.12); border-radius: 12px; cursor: pointer; background: white;"
             [style.borderColor]="opcionEntrega === 'envio' ? '#1a2e4a' : 'rgba(26, 42, 74, 0.12)'"
             [style.background]="opcionEntrega === 'envio' ? '#f8fafc' : 'white'">
-            <input type="radio" name="tipoEnvio" [checked]="opcionEntrega === 'envio'"
+            <input type="radio" name="tipoEnvio" [checked]="opcionEntrega === 'envio'" [disabled]="!opcionDisponible('envio')"
               (change)="elegirEntrega('envio')" style="accent-color: #1a2e4a;" />
             <div style="display: flex; flex-direction: column;">
               <span style="font-weight: 700; font-size: 0.9rem; color: #1a2e4a;">Envío</span>
               <span style="font-size: 0.75rem; color: #64748b;">A domicilio (S/ 5.00)</span>
+              <span *ngIf="motivoOpcion('envio')" style="font-size: 0.72rem; color: #b45309; font-weight: 600;">{{ motivoOpcion('envio') }}</span>
             </div>
           </label>
-          <label
+          <label [style.opacity]="opcionDisponible('urgente') ? 1 : 0.5" [style.cursor]="opcionDisponible('urgente') ? 'pointer' : 'not-allowed'"
             style="flex: 1; display: flex; align-items: center; gap: 0.5rem; padding: 12px; border: 1px solid rgba(26, 42, 74, 0.12); border-radius: 12px; cursor: pointer; background: white;"
             [style.borderColor]="opcionEntrega === 'urgente' ? '#e85d04' : 'rgba(26, 42, 74, 0.12)'"
             [style.background]="opcionEntrega === 'urgente' ? '#fff8f5' : 'white'">
-            <input type="radio" name="tipoEnvio" [checked]="opcionEntrega === 'urgente'"
+            <input type="radio" name="tipoEnvio" [checked]="opcionEntrega === 'urgente'" [disabled]="!opcionDisponible('urgente')"
               (change)="elegirEntrega('urgente')" style="accent-color: #e85d04;" />
             <div style="display: flex; flex-direction: column;">
               <span style="font-weight: 700; font-size: 0.9rem; color: #e85d04;">Envío Urgente</span>
               <span style="font-size: 0.75rem; color: #64748b;">Prioridad en la entrega (S/ 10.00)</span>
+              <span *ngIf="motivoOpcion('urgente')" style="font-size: 0.72rem; color: #b45309; font-weight: 600;">{{ motivoOpcion('urgente') }}</span>
             </div>
           </label>
+        </div>
+
+        <div *ngIf="avisoHorario" role="status"
+          style="display: flex; gap: 8px; align-items: flex-start; margin: -0.5rem 0 1.25rem; padding: 10px 12px; border-radius: 10px; background: #fff7ed; border-left: 4px solid #e85d04; color: #7c2d12; font-size: 0.85rem; font-weight: 600;">
+          <span aria-hidden="true">🕒</span><span>{{ avisoHorario }}</span>
+        </div>
+        <div *ngIf="!opcionDisponible(opcionEntrega)" role="alert"
+          style="margin: -0.5rem 0 1.25rem; padding: 10px 12px; border-radius: 10px; background: #fee2e2; color: #991b1b; font-size: 0.85rem; font-weight: 600;">
+          La opción de entrega que elegiste ya no está disponible a esta hora. Elige otra para continuar.
         </div>
 
         <div *ngIf="!formPago.esUrgente">

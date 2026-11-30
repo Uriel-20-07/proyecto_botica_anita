@@ -45,6 +45,9 @@
                     </span>
                     <span class="cliente">{{ p.cliente }}</span>
                     <span class="hace">{{ haceCuanto(p.fecha) }}</span>
+                    @if (desdeFuturo(p.disponibleDesde); as hora) {
+                      <span class="programado"><i class="bi bi-moon-stars"></i> Desde {{ hora }}</span>
+                    }
                   </div>
                   <div class="dir"><i class="bi bi-geo-alt"></i> {{ p.direccionEnvio }}@if (p.distrito) {<span>, {{ p.distrito }}</span>}</div>
                   @if (sinUbicacion(p)) {
@@ -187,7 +190,10 @@
           <button type="button" class="btn-sec" (click)="confirmandoDeshacer.set(true)" [disabled]="procesando()"><i class="bi bi-arrow-counterclockwise"></i> Deshacer ruta</button>
         }
         <button type="button" class="btn-sec" (click)="optimizar()" [disabled]="procesando()"><i class="bi bi-magic"></i> Optimizar orden</button>
-        <button type="button" class="btn-pri" (click)="iniciar()" [disabled]="procesando()"><i class="bi bi-send"></i> Iniciar ruta</button>
+        @if (desdeFuturo(ruta.saleDesde); as hora) {
+          <span class="nota-sale"><i class="bi bi-moon-stars"></i> Tiene pedidos programados: sale desde las {{ hora }}</span>
+        }
+        <button type="button" class="btn-pri" (click)="iniciar()" [disabled]="procesando() || !!desdeFuturo(ruta.saleDesde)"><i class="bi bi-send"></i> Iniciar ruta</button>
       }
     </footer>
   </div>

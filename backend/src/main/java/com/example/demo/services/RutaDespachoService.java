@@ -205,6 +205,16 @@ public class RutaDespachoService {
         if (paradas.isEmpty()) {
             throw new RutaException(400, "La ruta no tiene paradas.");
         }
+        // Pedidos hechos fuera de horario: la ruta se puede armar de noche, pero sale desde las 7:30 a. m.
+        LocalDateTime limite = paradas.stream()
+                .filter(p -> !esFinal(p.getEstado()) && p.estaProgramado(ahora()))
+                .map(Pedido::getDisponibleDesde)
+                .max(Comparator.naturalOrder())
+                .orElse(null);
+        if (limite != null) {
+            throw new RutaException(409, "La ruta tiene pedidos programados: podrá salir desde las "
+                    + HorarioAtencion.horaLima(limite) + ".");
+        }
         ruta.setEstado(RutaDespacho.EN_CURSO);
         ruta.setIniciadaEn(ahora());
         rutaRepository.save(ruta);
@@ -526,6 +536,7 @@ public class RutaDespachoService {
                 + (u.getApellido() == null ? "" : u.getApellido())).trim();
         m.put("cliente", nombre.isEmpty() ? "Cliente" : nombre);
         m.put("envioUrgente", p.esEnvioPrioritario());
+        m.put("disponibleDesde", p.getDisponibleDesde());
         return m;
     }
 
@@ -544,6 +555,12 @@ public class RutaDespachoService {
         m.put("paradas", ordenadas.stream().map(this::paradaMap).collect(Collectors.toList()));
         m.put("entregadas", ordenadas.stream().filter(p -> esFinal(p.getEstado())).count());
         m.put("motorizado", calcularMotorizado(ruta, ordenadas, ahora()));
+        // Si hay paradas programadas (pedidos de la noche), la ruta no sale antes de esta hora (UTC).
+        m.put("saleDesde", ordenadas.stream()
+                .filter(p -> !esFinal(p.getEstado()) && p.estaProgramado(ahora()))
+                .map(Pedido::getDisponibleDesde)
+                .max(Comparator.naturalOrder())
+                .orElse(null));
         return m;
     }
 }
