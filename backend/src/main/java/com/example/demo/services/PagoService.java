@@ -396,6 +396,9 @@ public class PagoService {
     private void enviarCorreoConfirmacion(PedidoEmailDTO emailDto) {
         AfterCommitRunner.run(() -> emailService.sendOrderConfirmationEmail(emailDto));
     }
+/** Mensaje cuando se intenta usar un cupón enviado al correo de otra persona. */
+static final String CUPON_DE_OTRA_CUENTA = "Este código no es válido para tu cuenta: pertenece a otro usuario. Los cupones solo se pueden usar con la cuenta del correo al que se enviaron.";
+
 private Cupon obtenerCuponValido(Integer idUsuario, String codigo) {
     Cupon cupon = cuponRepository
             .findByCodigo(codigo.trim().toUpperCase())
@@ -403,7 +406,7 @@ private Cupon obtenerCuponValido(Integer idUsuario, String codigo) {
 
     if (cupon.getUsuario() == null
             || !cupon.getUsuario().getId().equals(idUsuario)) {
-        throw new RuntimeException("Este cupón no pertenece a tu cuenta.");
+        throw new RuntimeException(CUPON_DE_OTRA_CUENTA);
     }
 
     if (!cupon.getActivo()
@@ -416,37 +419,26 @@ private Cupon obtenerCuponValido(Integer idUsuario, String codigo) {
     return cupon;
 }
 
+/**
+ * Descuento del cupón: se aplica sobre el precio FINAL de todo el carrito, es decir, después de las ofertas de
+ * catálogo y de las promociones por conjunto (3x2, combos...). Así también premia las compras con productos en
+ * oferta. Misma regla que baseCuponElegible() en pago.ts, para que lo mostrado sea lo que se cobra.
+ */
 private BigDecimal calcularDescuentoCupon(
         Carrito carrito, Cupon cupon) {
 
-    BigDecimal subtotalElegible = BigDecimal.ZERO;
-
+    BigDecimal base = BigDecimal.ZERO;
     for (DetalleCarrito detalle : carrito.getDetalles()) {
-        Producto producto = detalle.getProducto();
+        base = base.add(precioDeLinea(detalle).multiply(BigDecimal.valueOf(detalle.getCantidad())));
+    }
+    base = base.subtract(promocionService.calcularDescuento(carrito).total())
+            .setScale(2, RoundingMode.HALF_UP);
 
-        BigDecimal precioVenta = producto.getPrecioVenta();
-        BigDecimal precioConDescuento = producto.getPrecioConDescuento();
-
-        boolean tieneDescuento = precioConDescuento != null
-                && precioConDescuento.compareTo(precioVenta) < 0;
-
-        // El cupón no se aplica a productos ya rebajados.
-        if (!tieneDescuento) {
-            BigDecimal precio = precioDeLinea(detalle);
-
-            BigDecimal importe = precio.multiply(
-                    BigDecimal.valueOf(detalle.getCantidad()));
-
-            subtotalElegible = subtotalElegible.add(importe);
-        }
+    if (base.compareTo(BigDecimal.ZERO) <= 0) {
+        throw new RuntimeException("Agrega productos al carrito para usar el cupón.");
     }
 
-    if (subtotalElegible.compareTo(BigDecimal.ZERO) <= 0) {
-        throw new RuntimeException(
-                "El cupón solo se puede aplicar a productos sin descuento.");
-    }
-
-    return subtotalElegible
+    return base
             .multiply(cupon.getValorDescuento())
             .divide(new BigDecimal("100"), 2, RoundingMode.HALF_UP);
 }
@@ -456,10 +448,10 @@ private BigDecimal calcularDescuentoCupon(
         }
         
         Cupon cupon = cuponRepository.findByCodigo(codigo.trim().toUpperCase())
-                .orElseThrow(() -> new RuntimeException("Cupón inválido o inexistente."));
+                .orElseThrow(() -> new RuntimeException("Este código no existe. Revisa que esté bien escrito."));
                 
-        if (!cupon.getUsuario().getId().equals(idUsuario)) {
-            throw new RuntimeException("Este cupón no pertenece a tu cuenta.");
+        if (cupon.getUsuario() == null || !cupon.getUsuario().getId().equals(idUsuario)) {
+            throw new RuntimeException(CUPON_DE_OTRA_CUENTA);
         }
         
         if (!cupon.getActivo()) {

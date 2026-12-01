@@ -144,6 +144,11 @@ export class AdminService {
     return this.http.get<any>(`${this.apiUrl}/reportes`, { headers: this.getHeaders() });
   }
 
+  /** Vencimiento real por producto según sus lotes con stock (para las sugerencias FEFO). */
+  getVencimientosLotes(): Observable<any[]> {
+    return this.http.get<any[]>(`${this.apiUrl}/reportes/vencimientos`, { headers: this.getHeaders() });
+  }
+
   getTopProductosFiltrados(dia: string | null, mes: string | null): Observable<any[]> {
     let url = `${this.apiUrl}/reportes/top-productos-filtrados`;
     const params: string[] = [];

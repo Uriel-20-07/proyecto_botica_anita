@@ -479,7 +479,7 @@
 
         <!-- El descuento de las promociones por conjunto ya está en el precio neto de cada fila. -->
 
-        <!-- Cupón canjeado: única promoción extra que se resta (solo productos sin oferta). -->
+        <!-- Cupón canjeado: se resta sobre el precio final de todo el carrito (también productos en oferta). -->
         <div class="resumen-linea descuento" *ngIf="descuento > 0">
           <span>Cupón {{ codigoAplicado }}</span>
           <span style="color: #dc2626; font-weight: 700;">− S/ {{ descuento | number:'1.2-2' }}</span>
@@ -495,13 +495,17 @@
         <div class="cupon-area">
           <label>Código Promocional</label>
           <div class="cupon-input-box">
-            <input type="text" [(ngModel)]="codigoCupon" placeholder="BIENVENIDA-XXXXX" [disabled]="cuponAplicado"
+            <input type="text" [(ngModel)]="codigoCupon" placeholder="Ej: A566C7K9" [disabled]="cuponAplicado"
+              (ngModelChange)="errorCupon = ''" [class.cupon-input-error]="!!errorCupon"
               class="form-input cupon-input" />
             <button (click)="aplicarCupon()" [disabled]="cuponAplicado" class="btn-aplicar">Canjear</button>
           </div>
         </div>
         <p class="cupon-exito-msg" *ngIf="cuponAplicado && descuento > 0"> Cupón {{ codigoAplicado }} aplicado: − S/ {{ descuento | number:'1.2-2' }}</p>
         <p class="cupon-aviso-msg" *ngIf="avisoCupon">{{ avisoCupon }}</p>
+        <div class="cupon-error-msg" *ngIf="errorCupon" role="alert">
+          <span aria-hidden="true">⛔</span><span>{{ errorCupon }}</span>
+        </div>
       </div>
 
       <div class="boleta-footer">

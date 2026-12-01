@@ -696,19 +696,14 @@ private asignarDescuentosPorLinea(): void {
 }
 
 /**
- * Monto sobre el que se calcula el cupón: solo los productos SIN oferta de catálogo.
+ * Monto sobre el que se calcula el cupón: el precio FINAL de todo el carrito, ya con las
+ * ofertas de catálogo y las promociones por conjunto (incluye productos en oferta).
  * Misma regla que PagoService.calcularDescuentoCupon del backend, para que el
  * descuento mostrado sea exactamente el que se cobra.
  */
 private baseCuponElegible(): number {
-  return this.redondear(this.productosCarrito.reduce((acc, item) => {
-    const producto = item.producto;
-    const venta = Number(producto?.precioVenta) || 0;
-    const conDescuento = producto?.precioConDescuento != null ? Number(producto.precioConDescuento) : null;
-    const tieneOferta = venta > 0 && conDescuento != null && conDescuento < venta;
-    if (tieneOferta) return acc; // el cupón no aplica a productos ya rebajados
-    return acc + this.cartService.precioFinalDeLinea(item as any) * item.cantidad;
-  }, 0));
+  return this.redondear(this.productosCarrito.reduce(
+    (acc, item) => acc + this.precioNetoLinea(item as CartItem), 0));
 }
 
 
@@ -719,23 +714,27 @@ private quitarCupon(): void {
   this.descuento = 0;
 }
 
+/** Error del cupón, mostrado justo debajo del campo "Código promocional". */
+errorCupon = '';
+
 aplicarCupon() {
   this.mensajeError = '';
+  this.errorCupon = '';
   const cod = this.codigoCupon.trim().toUpperCase();
 
   if (!cod) {
-    this.mensajeError = 'Ingresa un código de cupón.';
+    this.errorCupon = 'Ingresa un código de cupón.';
     return;
   }
   if (this.cuponAplicado) {
-    this.mensajeError = 'Ya has aplicado un cupón a este pedido.';
+    this.errorCupon = 'Ya has aplicado un cupón a este pedido.';
     return;
   }
 
   this.pagoService.validarCupon(cod).subscribe({
     next: (res) => {
       if (!res.valido) {
-        this.mensajeError = 'Cupón no válido.';
+        this.errorCupon = 'Cupón no válido.';
         return;
       }
       this.porcentajeCupon = Number(res.valorDescuento) || 15;
@@ -744,7 +743,8 @@ aplicarCupon() {
       this.calcularTotales();
     },
     error: (err) => {
-      this.mensajeError = err.error?.error || 'El cupón no es válido o ya fue usado.';
+      // Se muestra junto al campo del cupón (no abajo, junto al botón de pagar).
+      this.errorCupon = err.error?.error || 'El cupón no es válido o ya fue usado.';
       this.quitarCupon();
       this.calcularTotales();
     }
@@ -785,7 +785,7 @@ calcularTotales() {
     ? this.redondear(baseCupon * this.porcentajeCupon / 100)
     : 0;
   this.avisoCupon = this.cuponAplicado && baseCupon <= 0
-    ? 'El cupón solo aplica a productos sin descuento.'
+    ? 'Agrega productos al carrito para usar el cupón.'
     : '';
 
   // 4. Subtotal del desglose: suma de los precios NETOS que se muestran en cada fila.

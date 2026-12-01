@@ -574,7 +574,7 @@ export class CatalogoComponent implements OnInit, OnDestroy {
 
   private obtenerPromo(nombre: string, categoriaNombre: string): string | undefined {
     const etiqueta = categoriaNombre.toLowerCase();
-    if (etiqueta.includes('medic')) return 'Oferta especial';
+    // "Oferta especial" solo sale de un descuento real (descuento.message); aquí no se inventa.
     if (nombre.toLowerCase().includes('huggies') || nombre.toLowerCase().includes('pampers')) return 'Más vendido';
     if (etiqueta.includes('belleza')) return 'Nuevo';
     return undefined;

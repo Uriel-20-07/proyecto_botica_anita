@@ -111,8 +111,10 @@ public class EmailService {
         String cuerpo = saludo(nombre)
                 + parrafo("Gracias por unirte a BoticaAnita. Como bienvenida te regalamos un cupón exclusivo "
                         + "con <strong>30% de descuento</strong>:")
+                + tituloPromocion("Cupón de bienvenida", "30% de descuento en tu compra")
                 + cajaCodigo(codigoCupon)
-                + parrafoSuave("Es válido por 30 días y se puede usar una sola vez. Ingrésalo al momento de pagar.")
+                + parrafoSuave("Copia este código y pégalo en \"Código promocional\" al momento de pagar. "
+                        + "Es válido por 30 días, se usa una sola vez y también aplica a productos en oferta.")
                 + despedida();
         enviarSeguro(destinatario, "¡Bienvenido a BoticaAnita! Tu cupón de 30% ya está listo",
                 plantilla("Tu cupón de bienvenida", AZUL_INICIO, AZUL_FIN, cuerpo, "Cupón de bienvenida."),
@@ -120,18 +122,68 @@ public class EmailService {
     }
 
     public void sendCampaignCouponEmail(String destinatario, String nombre, String codigoCupon, double descuento,
-                                        String descripcion) {
+                                        String nombrePromocion, String descripcion) {
         String cuerpo = saludo(nombre)
                 + parrafo("Queremos premiar tu preferencia con un cupón de <strong>" + (int) descuento
                         + "% de descuento</strong> para tu próxima compra:")
+                + tituloPromocion(nombrePromocion == null || nombrePromocion.isBlank() ? "Promoción especial" : nombrePromocion,
+                        descripcion == null || descripcion.isBlank() ? null : descripcion)
                 + cajaCodigo(codigoCupon)
-                + (descripcion == null || descripcion.isBlank() ? ""
-                        : cajaDatos(filaDato("Campaña", esc(descripcion))))
-                + parrafoSuave("Ingrésalo al momento de pagar.")
+                + parrafoSuave("Copia este código y pégalo en \"Código promocional\" al momento de pagar. "
+                        + "También aplica a productos en oferta.")
                 + despedida();
         enviarSeguro(destinatario, "¡Un regalo para ti! Cupón de descuento en BoticaAnita",
                 plantilla("Un regalo para ti", AZUL_INICIO, AZUL_FIN, cuerpo, "Cupón de campaña."),
                 "cupón de campaña");
+    }
+
+    /** Aviso de un combo nuevo (venta cruzada) con los dos productos, el precio y el enlace de baja. */
+    public void sendComboEmail(ComboService.AvisoCombo a) {
+        if (a == null || !noVacio(a.destinatario())) {
+            return;
+        }
+        String productos = "<table role='presentation' width='100%' cellpadding='0' cellspacing='0' "
+                + "style='margin:16px 0;border:1px solid #e2e8f0;border-radius:12px;'><tr>"
+                + celdaProducto(a.nombrePrincipal(), a.imgPrincipal(), null)
+                + "<td style='width:30px;text-align:center;font-size:26px;font-weight:800;color:" + NARANJA + ";'>+</td>"
+                + celdaProducto(a.nombreAsociado(), a.imgAsociado(), null)
+                + "</tr></table>";
+        String precios = "<div style='text-align:center;margin:8px 0 4px;'>"
+                + "<div style='font-size:13px;color:" + TEXTO_SUAVE + ";'>Llévalos juntos por</div>"
+                + "<div style='font-size:28px;font-weight:800;color:" + NARANJA + ";'>S/ " + soles(a.precioCombo()) + "</div>"
+                + "<div style='font-size:13px;color:" + TEXTO_SUAVE + ";text-decoration:line-through;'>Antes S/ "
+                + soles(a.precioNormal()) + "</div></div>";
+        String baja = noVacio(a.urlBaja())
+                ? "<p style='margin:18px 0 0;color:#94a3b8;font-size:11px;line-height:1.5;text-align:center;'>"
+                        + "Recibes este correo porque tienes una cuenta en BoticaAnita. "
+                        + "<a href='" + esc(a.urlBaja()) + "' style='color:#94a3b8;'>Dejar de recibir promociones</a>.</p>"
+                : "";
+        String cuerpo = saludo(a.nombreCliente())
+                + parrafo("¡Tenemos un combo nuevo para ti! " + esc(a.descripcion()))
+                + tituloPromocion(null, "Combo nuevo", null)
+                + "<div style='text-align:center;margin:2px 0 4px;'><span style='display:inline-block;background:" + NARANJA
+                + ";color:#ffffff;font-weight:800;font-size:14px;letter-spacing:1px;border-radius:999px;padding:4px 14px;'>"
+                + a.porcentaje() + "% DE DESCUENTO</span></div>"
+                + productos
+                + precios
+                + boton(a.urlTienda(), "Ver el combo")
+                + parrafoSuave("El descuento se aplica solo al agregar los dos productos al carrito. "
+                        + "Válido mientras dure el combo y haya stock.")
+                + despedida()
+                + baja;
+        enviarSeguro(a.destinatario(), "Nuevo combo en BoticaAnita: " + a.porcentaje() + "% de descuento",
+                plantilla("Combo nuevo para ti", AZUL_INICIO, AZUL_FIN, cuerpo, "Combo de productos."),
+                "aviso de combo");
+    }
+
+    private static String celdaProducto(String nombre, String img, String insignia) {
+        return "<td style='width:45%;padding:14px 8px;text-align:center;vertical-align:top;'>"
+                + (noVacio(img) ? "<img src='" + esc(img) + "' alt='' width='96' height='96' "
+                        + "style='width:96px;height:96px;object-fit:contain;display:block;margin:0 auto 8px;'>" : "")
+                + (insignia == null ? "" : "<span style='display:inline-block;background:" + NARANJA
+                        + ";color:#fff;font-weight:800;font-size:12px;border-radius:999px;padding:2px 8px;"
+                        + "margin-bottom:6px;'>" + esc(insignia) + "</span><br>")
+                + "<span style='font-size:13px;font-weight:700;color:" + TEXTO + ";'>" + esc(nombre) + "</span></td>";
     }
 
     // ------------------------------------------------------------------
@@ -435,6 +487,21 @@ public class EmailService {
 
     static String ayuda() {
         return parrafoSuave("Si tienes alguna duda, responde a este correo o escribe a " + CORREO_SOPORTE + ".");
+    }
+
+    /** Nombre de la promoción destacado sobre el código (ej. "PROMO NAVIDEÑA"), con una línea opcional debajo. */
+    static String tituloPromocion(String nombre, String detalle) {
+        return tituloPromocion("TU CUPÓN", nombre, detalle);
+    }
+
+    static String tituloPromocion(String antetitulo, String nombre, String detalle) {
+        return "<div style='margin:16px 0 4px;text-align:center;'>"
+                + (antetitulo == null ? "" : "<div style='font-size:12px;font-weight:700;letter-spacing:2px;color:" + TEXTO_SUAVE + ";'>" + esc(antetitulo) + "</div>")
+                + "<div style='font-size:22px;font-weight:800;letter-spacing:1px;color:" + NARANJA
+                + ";text-transform:uppercase;'>" + esc(nombre) + "</div>"
+                + (detalle == null ? "" : "<div style='margin-top:4px;font-size:14px;color:" + TEXTO + ";'>"
+                        + esc(detalle) + "</div>")
+                + "</div>";
     }
 
     /** Código o cupón grande y fácil de copiar. */

@@ -231,6 +231,43 @@ public class ReporteController {
                 .collect(Collectors.toList());
     }
 
+    /**
+     * GET /api/admin/reportes/vencimientos
+     * Vencimiento REAL de cada producto según sus lotes con stock (FEFO), para las sugerencias de descuento:
+     * el lote vigente que vence primero y las unidades que ya vencieron y hay que retirar.
+     * Solo incluye productos que tienen lotes con stock.
+     */
+    @GetMapping("/vencimientos")
+    public ResponseEntity<?> obtenerVencimientosPorProducto() {
+        LocalDate hoy = LocalDate.now();
+        Map<Integer, Map<String, Object>> porProducto = new LinkedHashMap<>();
+        for (InventarioLote l : loteRepository.findAll()) {
+            if (l.getProducto() == null || l.getFechaVencimiento() == null
+                    || l.getCantidadActual() == null || l.getCantidadActual() <= 0) {
+                continue;
+            }
+            Map<String, Object> m = porProducto.computeIfAbsent(l.getProducto().getIdProducto(), id -> {
+                Map<String, Object> n = new LinkedHashMap<>();
+                n.put("idProducto", id);
+                n.put("proximoVencimiento", null);
+                n.put("unidadesVigentes", 0);
+                n.put("unidadesVencidas", 0);
+                return n;
+            });
+            if (l.getFechaVencimiento().isBefore(hoy)) {
+                m.put("unidadesVencidas", (Integer) m.get("unidadesVencidas") + l.getCantidadActual());
+            } else {
+                m.put("unidadesVigentes", (Integer) m.get("unidadesVigentes") + l.getCantidadActual());
+                String actual = (String) m.get("proximoVencimiento");
+                String fecha = l.getFechaVencimiento().toString();
+                if (actual == null || fecha.compareTo(actual) < 0) {
+                    m.put("proximoVencimiento", fecha);
+                }
+            }
+        }
+        return ResponseEntity.ok(new ArrayList<>(porProducto.values()));
+    }
+
     @GetMapping("/top-productos-filtrados")
     public ResponseEntity<?> obtenerTopProductosFiltrados(
             @RequestParam(required = false) String dia,

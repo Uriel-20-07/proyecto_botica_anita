@@ -10,6 +10,7 @@ import { TerminosComponent } from './pages/terminos/terminos';
 import { CentroAyudaComponent } from './pages/centro-ayuda/centro-ayuda';
 import { PoliticasEnvioComponent } from './pages/politicas-envio/politicas-envio';
 import { DevolucionesComponent } from './pages/devoluciones/devoluciones';
+import { BajaPromocionesComponent } from './pages/baja-promociones/baja-promociones';
 import { PoliticaPrivacidadComponent } from './pages/politica-privacidad/politica-privacidad';
 import { PerfilComponent } from './pages/perfil/perfil';
 import { PagoComponent } from './pages/pago/pago';
@@ -78,6 +79,7 @@ export const routes: Routes = [
   { path: 'centro-de-ayuda', component: CentroAyudaComponent },
   { path: 'politicas-de-envio', component: PoliticasEnvioComponent },
   { path: 'devoluciones', component: DevolucionesComponent },
+  { path: 'baja-promociones', component: BajaPromocionesComponent },
   { path: 'politica-de-privacidad', component: PoliticaPrivacidadComponent },
 
   // Perfil del usuario autenticado

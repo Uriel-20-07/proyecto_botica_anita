@@ -169,27 +169,14 @@ export class FavoritosComponent implements OnInit {
     return fecha;
   }
 
+  /**
+   * Etiqueta decorativa sin precio (igual que en el catálogo). Nunca inventa descuentos ni promociones
+   * como "2x1" o "20% dscto": esas solo salen de un descuento real (descuento.message).
+   */
   private obtenerPromo(nombre: string, categoriaNombre: string): string | undefined {
-    const nom = nombre.toLowerCase();
-    const cat = categoriaNombre.toUpperCase();
-
-    if (cat === 'MEDICAMENTOS') {
-      if (nom.includes('paracetamol')) return '2x1';
-      if (nom.includes('ibuprofeno')) return '20% dscto';
-      if (nom.includes('amoxicilina')) return 'Receta Médica';
-      return 'Uso delicado';
-    }
-    if (cat === 'CUIDADO PERSONAL') {
-      if (nom.includes('shampoo') || nom.includes('jabón')) return '3x2';
-      return 'Cuidado Diario';
-    }
-    if (cat === 'BELLEZA') {
-      return '15% dscto';
-    }
-    if (cat === 'BEBÉ') {
-      if (nom.includes('pañal') || nom.includes('pañales')) return 'Súper Pack';
-      return 'Fórmula Hipoalergénica';
-    }
+    const etiqueta = categoriaNombre.toLowerCase();
+    if (nombre.toLowerCase().includes('huggies') || nombre.toLowerCase().includes('pampers')) return 'Más vendido';
+    if (etiqueta.includes('belleza')) return 'Nuevo';
     return undefined;
   }
 }

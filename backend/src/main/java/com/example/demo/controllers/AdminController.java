@@ -41,9 +41,9 @@ import com.example.demo.repositories.ProductoRepository;
 import com.example.demo.repositories.UserRepository;
 import com.example.demo.repositories.CuponRepository;
 import com.example.demo.services.JwtService;
+import com.example.demo.services.CodigoCupon;
 import com.example.demo.services.EmailService;
 import com.example.demo.services.StockService;
-import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 
 @RestController
@@ -388,11 +388,16 @@ public class AdminController {
                     .body(Map.of("error", "Acceso denegado: Solo el administrador puede lanzar cupones"));
         }
 
-        String codigoPrefix = (String) request.get("codigoPrefix");
-        if (codigoPrefix == null || codigoPrefix.trim().isEmpty()) {
-            codigoPrefix = "PROMO";
+        // Nombre de la promoción (ej. "Promo Navideña"): se muestra como título en el correo.
+        // Ya no forma parte del código, que es corto y fácil de copiar (ej. "A566C7K9").
+        Object nombreRaw = request.get("nombrePromocion") != null ? request.get("nombrePromocion") : request.get("codigoPrefix");
+        String nombrePromocion = nombreRaw == null ? "" : nombreRaw.toString().trim();
+        if (nombrePromocion.isEmpty()) {
+            nombrePromocion = "Promoción especial";
         }
-        codigoPrefix = codigoPrefix.trim().toUpperCase();
+        if (nombrePromocion.length() > 40) {
+            nombrePromocion = nombrePromocion.substring(0, 40).trim();
+        }
 
         Object valorDescuentoRaw = request.get("valorDescuento");
         if (valorDescuentoRaw == null) {
@@ -428,7 +433,8 @@ public class AdminController {
             }
             destinatarios.add(userOpt.get());
         } else {
-            destinatarios = userRepository.findAll().stream().filter(User::getActivo).collect(Collectors.toList());
+            // Envío masivo: solo clientes activos que no se dieron de baja de las promociones.
+            destinatarios = userRepository.findAll().stream().filter(User::aceptaPromociones).collect(Collectors.toList());
         }
 
         if (destinatarios.isEmpty()) {
@@ -439,9 +445,8 @@ public class AdminController {
         List<Cupon> cuponesGuardados = new ArrayList<>();
         for (User user : destinatarios) {
             Cupon cupon = new Cupon();
-            // Generar código único: PREFIX-XXXXXX
-            String uniqueCode = codigoPrefix + "-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase();
-            cupon.setCodigo(uniqueCode);
+            // Código corto y único, sin prefijo (ej. "A566C7K9")
+            cupon.setCodigo(CodigoCupon.generarUnico(c -> cuponRepository.findByCodigo(c).isPresent()));
             cupon.setUsuario(user);
             cupon.setTipoDescuento("PORCENTAJE");
             cupon.setValorDescuento(valorDescuento);
@@ -457,6 +462,7 @@ public class AdminController {
         final List<Cupon> finalCupones = cuponesGuardados;
         final double finalDescuento = valorDescuento.doubleValue();
         final String finalDesc = descripcion;
+        final String finalNombre = nombrePromocion;
         CompletableFuture.runAsync(() -> {
             for (Cupon c : finalCupones) {
                 emailService.sendCampaignCouponEmail(
@@ -464,6 +470,7 @@ public class AdminController {
                     c.getUsuario().getNombre(),
                     c.getCodigo(),
                     finalDescuento,
+                    finalNombre,
                     finalDesc
                 );
             }

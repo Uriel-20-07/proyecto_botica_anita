@@ -76,6 +76,18 @@ public class User {
     @Column(nullable = false)
     private Boolean activo;
 
+    /**
+     * false si el cliente se dio de baja de los correos de promociones (combos y campañas masivas).
+     * null = nunca eligió: se le envían. Los correos de sus pedidos y cuenta siempre se envían.
+     */
+    @Column(name = "recibe_promociones")
+    private Boolean recibePromociones;
+
+    /** true si se le pueden enviar correos de promociones. */
+    public boolean aceptaPromociones() {
+        return Boolean.TRUE.equals(activo) && !Boolean.FALSE.equals(recibePromociones);
+    }
+
     /** Fecha y hora en que se registró el usuario. */
     @Column(nullable = false)
     private LocalDateTime fechaRegistro;

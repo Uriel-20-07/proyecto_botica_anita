@@ -57,9 +57,8 @@ export class SeguimientoPedidoComponent implements OnInit, OnDestroy {
     const r = this.ruta();
     const est = (this.pedido()?.estado || '').toUpperCase();
     // Pedido hecho fuera del horario de atención: se atiende desde las 7:00 / 7:30 a. m.
-    const desde = this.pedido()?.disponibleDesde as string | null | undefined;
-    const cerrado = est.includes('COMPLETAD') || est.includes('ENTREGAD') || est.includes('CANCELAD') || est.includes('SUSPENDID');
-    if (desde && !cerrado && msDesdeFecha(desde) > Date.now() && !this.especial()) {
+    const desde = this.programadoHasta();
+    if (desde && !this.especial()) {
       const hora = horaLima(desde);
       return {
         titulo: 'Pedido programado para la mañana',
@@ -223,7 +222,7 @@ export class SeguimientoPedidoComponent implements OnInit, OnDestroy {
       next: (info) => {
         if (!info) return;
         this.ruta.set(info.ruta ?? null);
-        this.pedido.update(p => ({ ...(p || {}), estado: info.estado, direccionEnvio: info.direccionEnvio || p?.direccionEnvio, distrito: info.distrito || p?.distrito }));
+        this.pedido.update(p => ({ ...(p || {}), estado: info.estado, direccionEnvio: info.direccionEnvio || p?.direccionEnvio, distrito: info.distrito || p?.distrito, disponibleDesde: info.disponibleDesde !== undefined ? info.disponibleDesde : p?.disponibleDesde }));
         const fecha = info.fecha || this.pedido()?.fecha;
         this.calcularEstado(fecha);
         // Refrescar también el timeline para que las horas mostradas no queden viejas.
@@ -345,9 +344,23 @@ export class SeguimientoPedidoComponent implements OnInit, OnDestroy {
 
   /** El mapa de delivery solo existe para delivery y se oculta cuando ya se entregó, suspendió o canceló.
        Se oculta con clase CSS (no con *ngIf) para no romper el WebGL de Mapbox. */
+  /**
+   * Fecha UTC desde la que se atiende el pedido si sigue programado (hecho fuera del
+   * horario de atención y aún no llega la hora), o null si ya se puede atender.
+   */
+  programadoHasta(): string | null {
+    const ped = this.pedido();
+    const desde = ped?.disponibleDesde as string | null | undefined;
+    const est = (ped?.estado || '').toUpperCase();
+    const cerrado = est.includes('COMPLETAD') || est.includes('ENTREGAD') || est.includes('CANCELAD') || est.includes('SUSPENDID');
+    return desde && !cerrado && msDesdeFecha(desde) > Date.now() ? desde : null;
+  }
+
   mapaVisible(): boolean {
     const ped = this.pedido();
     if (this.tipoEntrega() === 'recojo') return false;
+    // Fuera del horario no hay repartidor en camino: el mapa se muestra cuando el pedido ya se atiende.
+    if (this.programadoHasta()) return false;
     const est = (ped?.estado || '').toUpperCase();
     return !(est.includes('COMPLETAD') || est.includes('ENTREGAD')
       || est.includes('SUSPENDID') || est.includes('CANCELAD'));

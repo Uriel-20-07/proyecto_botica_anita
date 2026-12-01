@@ -886,6 +886,10 @@
     
   </div>
 
+  <div class="empty-message" *ngIf="!prediccionDemandaEstacional.length" style="padding: 24px; text-align: center; color: #718096;">
+    No hay productos con alza de demanda esperada para esta temporada.
+  </div>
+
   <!-- Grid horizontal para aprovechar el ancho completo si hay varias alertas -->
   <div class="grid-auto-cards" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px;">
     <div *ngFor="let est of prediccionDemandaEstacional"
@@ -933,6 +937,10 @@
               <span class="card-subtitle">Asociación analítica de productos comprados juntos con alta
                 probabilidad</span>
             </div>
+          </div>
+          <div class="empty-message" *ngIf="!prediccionVentaCruzada.length" style="padding: 24px; text-align: center; color: #718096;">
+            Aún no hay datos suficientes. Un combo se sugiere cuando los mismos dos productos aparecen juntos
+            en al menos 3 pedidos.
           </div>
           <div class="grid-responsive" style="display:grid; grid-template-columns:1fr 1fr; gap:20px; grid-auto-rows:1fr;">
             <div *ngFor="let combo of ventaCruzadaPaginado"
@@ -985,11 +993,20 @@
                     Campaña Sugerida:</div>
                   <p style="font-size:11.5px; color:#475569; margin:0; line-height:1.4;">{{ combo.sugerenciaPromo }}</p>
                 </div>
-                <button
-                  (click)="mostrarNotificacion('¡Campaña activada para el combo ' + combo.productoPrincipal.nombre + ' + ' + combo.productoAsociado.nombre + '!')"
-                  class="btn-action" style="flex-shrink:0; align-self:flex-end;">
-                  Activar Combo
-                </button>
+                @if (isComboActivo(combo.productoPrincipal.idProducto, combo.productoAsociado.idProducto)) {
+                  <div style="flex-shrink:0; align-self:flex-end; display:flex; flex-direction:column; align-items:flex-end; gap:6px;">
+                    <span style="font-size:11px; font-weight:800; color:#15803d; background:#dcfce7; border-radius:999px; padding:3px 10px;">✓ Combo activo</span>
+                    <button type="button" (click)="desactivarCombo(combo)" [disabled]="estaProcesandoCombo(combo)"
+                      class="btn-action" style="background:#f1f5f9; color:#475569; border:1px solid #e2e8f0;">
+                      Desactivar
+                    </button>
+                  </div>
+                } @else {
+                  <button type="button" (click)="activarCombo(combo)" [disabled]="estaProcesandoCombo(combo)"
+                    class="btn-action" style="flex-shrink:0; align-self:flex-end;">
+                    {{ estaProcesandoCombo(combo) ? 'Activando…' : 'Activar Combo' }}
+                  </button>
+                }
               </div>
             </div>
           </div>
@@ -1081,7 +1098,11 @@
 
           <!-- Descuento sugerido -->
           <td style="text-align:center;">
-            <span class="status-badge"
+            <span *ngIf="item.vencido" class="status-badge"
+              style="background:#1f2937; color:#fff; font-size:11px; padding:4px 10px; font-weight:700;">
+              VENCIDO
+            </span>
+            <span *ngIf="!item.vencido" class="status-badge"
               style="background:rgba(239,68,68,0.1); color:#ef4444; border:1px solid #ef4444; font-size:11px; padding:4px 10px; font-weight:700;">
               -{{ item.porcentajeSugerido }}%
             </span>
@@ -1089,7 +1110,8 @@
 
           <!-- Precio sugerido -->
           <td style="text-align:center;">
-            <div style="display:flex; flex-direction:column; align-items:center;">
+            <span *ngIf="item.vencido" style="color:#94a3b8;">—</span>
+            <div *ngIf="!item.vencido" style="display:flex; flex-direction:column; align-items:center;">
               <span style="font-size:13.5px; font-weight:700; color:#1e293b;">
                 S/. {{ item.precioSugerido | number:'1.2-2' }}
               </span>
@@ -1101,8 +1123,12 @@
 
           <!-- Estado de oferta -->
           <td style="text-align:center;">
+            <span *ngIf="item.vencido"
+              style="display:inline-block; font-size:0.72rem; font-weight:700; color:#991b1b; background:#fee2e2; border-radius:6px; padding:4px 8px;">
+              Retirar del stock
+            </span>
             <div
-              *ngIf="item.producto.enOferta"
+              *ngIf="!item.vencido && item.producto.enOferta"
               style="display:flex; flex-direction:column; align-items:center; gap:4px;">
 
               <span
@@ -1123,7 +1149,7 @@
             </div>
 
             <button
-              *ngIf="!item.producto.enOferta"
+              *ngIf="!item.vencido && !item.producto.enOferta"
               (click)="openOfertaModal(item.producto, item.precioSugerido)"
               class="btn-action"
               style="font-size:0.75rem; padding:4px 10px; background:#f0fdf4; color:#16a34a; border:1px solid #bbf7d0; cursor:pointer;">
@@ -1398,8 +1424,14 @@
               <span class="card-subtitle">Selecciona un cliente para enviarle un cupón individual</span>
             </div>
             <span class="status-badge info" style="background:rgba(14, 165, 233, 0.1); color:#0ea5e9; border:1px solid #0ea5e9; font-size:11px; font-weight:700;">
-              {{ usuarios.length }} Clientes
+              {{ busquedaCliente.trim() ? usuariosFiltrados.length + ' de ' + usuarios.length : usuarios.length }} Clientes
             </span>
+          </div>
+
+          <div class="search-box" *ngIf="!cargandoUsuarios && usuarios.length > 0" style="margin-bottom: 14px; flex: none;">
+            <i class="bi bi-search search-icon"></i>
+            <input type="search" [(ngModel)]="busquedaCliente" placeholder="Buscar cliente por nombre, correo o ID..."
+              aria-label="Buscar cliente" />
           </div>
 
           <div *ngIf="cargandoUsuarios" class="empty-message" style="padding: 40px; text-align: center; color: #718096;">
@@ -1422,7 +1454,12 @@
                 </tr>
               </thead>
               <tbody>
-                <tr *ngFor="let u of usuarios" style="transition: background 0.2s;" [style.background]="usuarioSeleccionadoParaCupon?.id === u.id ? '#f0fdf4' : ''">
+                <tr *ngIf="usuariosFiltrados.length === 0">
+                  <td colspan="5" style="padding: 28px; text-align: center; color: #718096;">
+                    No se encontró ningún cliente con "{{ busquedaCliente }}".
+                  </td>
+                </tr>
+                <tr *ngFor="let u of usuariosFiltrados" style="transition: background 0.2s;" [style.background]="usuarioSeleccionadoParaCupon?.id === u.id ? '#f0fdf4' : ''">
                   <td class="bold-text">#{{ u.id }}</td>
                   <td>
                     <span class="bold-text">{{ u.nombre }} {{ u.apellido }}</span>
@@ -1480,9 +1517,9 @@
             </div>
 
             <div class="form-group">
-              <label style="display:block; font-weight:600; color:#374151; margin-bottom:6px; font-size:13px;">Prefijo del Código (Max 10 letras)</label>
-              <input type="text" [(ngModel)]="cuponForm.codigoPrefix" name="codigoPrefix" class="form-input" style="width:100%; padding:10px 14px; border:1.5px solid #d1d5db; border-radius:10px; font-size:0.95rem;" placeholder="Ej: SALUD, VERANO, PROMO" max="10" required />
-              <small style="color:#64748b; font-size:11px; display:block; margin-top:4px;">El código final será: PREFIJO-XXXXXX</small>
+              <label style="display:block; font-weight:600; color:#374151; margin-bottom:6px; font-size:13px;">Nombre de la promoción</label>
+              <input type="text" [(ngModel)]="cuponForm.nombrePromocion" name="nombrePromocion" class="form-input" style="width:100%; padding:10px 14px; border:1.5px solid #d1d5db; border-radius:10px; font-size:0.95rem;" placeholder="Ej: Promo Navideña, Campaña de Salud" maxlength="40" />
+              <small style="color:#64748b; font-size:11px; display:block; margin-top:4px;">Se muestra como título en el correo. El código se genera solo, corto y fácil de copiar (ej. A566C7K9).</small>
             </div>
 
             <div class="form-group">

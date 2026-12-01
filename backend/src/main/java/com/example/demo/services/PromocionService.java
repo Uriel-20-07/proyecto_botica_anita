@@ -3,8 +3,10 @@ package com.example.demo.services;
 import com.example.demo.dto.PromocionDTO;
 import com.example.demo.dto.PromocionDTO.ItemPromo;
 import com.example.demo.models.Carrito;
+import com.example.demo.models.ComboActivo;
 import com.example.demo.models.DetalleCarrito;
 import com.example.demo.models.Producto;
+import com.example.demo.repositories.ComboActivoRepository;
 import com.example.demo.repositories.ProductoRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -42,6 +44,10 @@ public class PromocionService {
 
     @Autowired
     private ProductoRepository productoRepository;
+
+    /** Combos de venta cruzada activados desde el panel (se suman después de las promociones fijas). */
+    @Autowired(required = false)
+    private ComboActivoRepository comboRepository;
 
     /** Producto buscado por nombre (ya normalizado: minúsculas y sin tildes) y cantidad requerida. */
     private record Regla(Pattern incluye, Pattern excluye, int cantidad) {
@@ -259,7 +265,64 @@ public class PromocionService {
                     normal.subtract(ahorro).setScale(2, RoundingMode.HALF_UP),
                     ahorro));
         }
+
+        agregarCombos(productos, usados, exigirStock, resultado);
         return resultado;
+    }
+
+    /**
+     * Combos activados por el administrador: producto principal + asociado, con descuento en el asociado.
+     * Igual que las demás promociones, un producto que ya está en otra promoción no entra en un combo.
+     */
+    private void agregarCombos(List<Producto> productos, Set<Integer> usados, boolean exigirStock,
+                               List<PromocionDTO> resultado) {
+        if (comboRepository == null) {
+            return;
+        }
+        Map<Integer, Producto> porId = new HashMap<>();
+        for (Producto p : productos) {
+            porId.put(p.getIdProducto(), p);
+        }
+        for (ComboActivo combo : comboRepository.findByActivoTrueOrderByIdComboAsc()) {
+            Producto principal = porId.get(combo.getProductoPrincipalId());
+            Producto asociado = porId.get(combo.getProductoAsociadoId());
+            if (principal == null || asociado == null || principal == asociado
+                    || estaVencido(principal) || estaVencido(asociado)
+                    || precioEfectivo(principal) == null || precioEfectivo(asociado) == null
+                    || usados.contains(principal.getIdProducto()) || usados.contains(asociado.getIdProducto())) {
+                continue;
+            }
+            usados.add(principal.getIdProducto());
+            usados.add(asociado.getIdProducto());
+            if (exigirStock && (stock(principal) < 1 || stock(asociado) < 1)) {
+                continue;
+            }
+            PromocionDTO dto = comboComoPromocion(combo, principal, asociado);
+            if (dto.ahorro().compareTo(BigDecimal.ZERO) > 0) {
+                resultado.add(dto);
+            }
+        }
+    }
+
+    /** Un combo expresado como promoción: 1 + 1, con el descuento solo sobre el producto asociado. */
+    PromocionDTO comboComoPromocion(ComboActivo combo, Producto principal, Producto asociado) {
+        BigDecimal pctDescuento = combo.getDescuento() == null ? BigDecimal.TEN : combo.getDescuento();
+        BigDecimal precioPrincipal = precioEfectivo(principal);
+        BigDecimal precioAsociado = precioEfectivo(asociado);
+        BigDecimal normal = precioPrincipal.add(precioAsociado).setScale(2, RoundingMode.HALF_UP);
+        BigDecimal ahorro = precioAsociado.multiply(pctDescuento)
+                .divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP);
+        int pct = pctDescuento.setScale(0, RoundingMode.HALF_UP).intValue();
+        String descripcion = combo.getDescripcion() != null && !combo.getDescripcion().isBlank()
+                ? combo.getDescripcion()
+                : pct + "% de descuento en " + asociado.getNombre() + " al llevar " + principal.getNombre() + ".";
+        List<ItemPromo> items = List.of(
+                new ItemPromo(principal.getIdProducto(), principal.getNombre(), principal.getImgUrl(), precioPrincipal, 1),
+                new ItemPromo(asociado.getIdProducto(), asociado.getNombre(), asociado.getImgUrl(), precioAsociado, 1));
+        return new PromocionDTO("combo-" + combo.getIdCombo(),
+                "Combo " + principal.getNombre() + " + " + asociado.getNombre(),
+                "Combo", descripcion, 0, pct, items,
+                normal, normal.subtract(ahorro).setScale(2, RoundingMode.HALF_UP), ahorro);
     }
 
     // ───────────────────────── Descuento del carrito ─────────────────────────

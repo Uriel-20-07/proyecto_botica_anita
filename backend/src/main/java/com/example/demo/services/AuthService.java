@@ -18,7 +18,6 @@ import java.security.SecureRandom;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.Optional;
-import java.util.UUID;
 
 /**
  * Servicio de autenticación y gestión de usuarios.
@@ -331,7 +330,7 @@ public class AuthService {
      */
     private Cupon crearCuponBienvenida(User usuario) {
         Cupon cupon = new Cupon();
-        cupon.setCodigo(generarCodigoCupon());         // Código único tipo "BIENVENIDA-XXXXXXXXXX"
+        cupon.setCodigo(generarCodigoCupon());         // Código corto y único, ej. "A566C7K9"
         cupon.setUsuario(usuario);
         cupon.setTipoDescuento("PORCENTAJE");
         cupon.setValorDescuento(BigDecimal.valueOf(30)); // 30% de descuento
@@ -345,15 +344,13 @@ public class AuthService {
     }
 
     /**
-     * Genera un código de cupón único con el prefijo "BIENVENIDA-".
-     * Usa UUID para garantizar unicidad, tomando los primeros 10 caracteres alfanuméricos.
-     * 
-     * Formato de salida: "BIENVENIDA-XXXXXXXXXXX" (todo en mayúsculas).
+     * Genera un código de cupón corto y único, sin prefijo (ej. "A566C7K9"), fácil de copiar y pegar.
+     * El correo de bienvenida ya dice que es el cupón de bienvenida.
      *
      * @return código de cupón único.
      */
     private String generarCodigoCupon() {
-        return "BIENVENIDA-" + UUID.randomUUID().toString().replaceAll("[-]", "").substring(0, 10).toUpperCase();
+        return CodigoCupon.generarUnico(c -> cuponRepository.findByCodigo(c).isPresent());
     }
 
     /**

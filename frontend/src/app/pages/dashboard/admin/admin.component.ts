@@ -5,6 +5,12 @@ import { Router, ActivatedRoute } from '@angular/router';
 import { AdminService } from '../../../services/admin.service';
 import { AuthModalService } from '../../../services/auth-modal.service';
 import { RecetasService, RecetaMedica } from '../../../services/recetas.service';
+import { ComboService } from '../../../services/combo.service';
+
+/** Co-compras mínimas para sugerir un combo: con menos no hay evidencia de que se compren juntos. */
+const MIN_COCOMPRAS_COMBO = 3;
+/** Distrito de las ventas sin dirección reconocible (recojo o venta en tienda): la botica está en Independencia. */
+const DISTRITO_POR_DEFECTO = 'Independencia / Tienda';
 import { fechaComoDate } from '../../../services/fecha-util';
 import { environment } from '../../../../environments/environment';
 
@@ -35,8 +41,23 @@ export class AdminDashboardComponent implements OnInit {
   // Variables Campaña de Cupones
   usuarios: any[] = [];
   cargandoUsuarios: boolean = false;
+  /** Texto del buscador de "Clientes Registrados" (pestaña de cupones). */
+  busquedaCliente = '';
+
+  /** Clientes que coinciden con el buscador: nombre y apellido, correo o ID, sin importar tildes ni mayúsculas. */
+  get usuariosFiltrados(): any[] {
+    const normalizar = (t: unknown) =>
+      String(t ?? '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    const palabras = normalizar(this.busquedaCliente).trim().replace(/^#/, '').split(/\s+/).filter(Boolean);
+    if (palabras.length === 0) return this.usuarios;
+    return this.usuarios.filter(u => {
+      const texto = normalizar(`${u.nombre} ${u.apellido} ${u.email} ${u.id}`);
+      return palabras.every(p => texto.includes(p));
+    });
+  }
   cuponForm = {
-    codigoPrefix: 'PROMO',
+    /** Nombre de la promoción: título del correo (el código es aparte, corto y al azar). */
+    nombrePromocion: '',
     valorDescuento: 10,
     descripcion: '',
     diasVigencia: 15,
@@ -110,6 +131,8 @@ export class AdminDashboardComponent implements OnInit {
   maxTopMes: number = 0;
   sugerenciasCompra: any[] = [];
   sugerenciasDescuento: any[] = [];
+  /** Vencimiento real por producto según sus lotes con stock (GET /api/admin/reportes/vencimientos). */
+  vencimientosLotes = new Map<number, { proximoVencimiento: string | null; unidadesVigentes: number; unidadesVencidas: number }>();
   mostrarCompraCollapse: boolean = false;
   mostrarDescuentoCollapse: boolean = false;
 
@@ -374,6 +397,7 @@ ocultarDemandaEstacional(): void {
     private route: ActivatedRoute,
     private authModalService: AuthModalService,
     private recetasService: RecetasService,
+    private comboService: ComboService,
   ) { }
 
   ngOnInit(): void {
@@ -415,6 +439,8 @@ ocultarDemandaEstacional(): void {
 
   cargarDatos(): void {
     this.cargarSatisfaccion();
+    this.cargarCombosActivos();
+    this.cargarVencimientosLotes();
     this.adminService.getProductos().subscribe({
       next: (data: any[]) => {
         this.productos = data;
@@ -481,12 +507,88 @@ ocultarDemandaEstacional(): void {
     );
   }
 
+  /** Combo de "Venta Cruzada" que se está activando o desactivando (para deshabilitar su botón). */
+  comboProcesando: string | null = null;
+
+  private claveCombo(combo: any): string {
+    return `${combo.productoPrincipal.idProducto}-${combo.productoAsociado.idProducto}`;
+  }
+
+  estaProcesandoCombo(combo: any): boolean {
+    return this.comboProcesando === this.claveCombo(combo);
+  }
+
+  cargarVencimientosLotes(): void {
+    this.adminService.getVencimientosLotes().subscribe({
+      next: (lista) => {
+        this.vencimientosLotes = new Map((lista || []).map((v: any) => [v.idProducto, v]));
+        this.calcularPredicciones();
+      },
+      error: (err) => console.error('No se pudieron cargar los vencimientos por lote', err),
+    });
+  }
+
+  cargarCombosActivos(): void {
+    this.comboService.obtenerCombosActivos().subscribe({
+      next: (lista) => (this.combosActivos = lista || []),
+      error: (err) => console.error('No se pudieron cargar los combos activos', err),
+    });
+  }
+
+  /**
+   * Activa el combo sugerido (10% en el producto asociado al llevar los dos) y, si el admin confirma,
+   * avisa por correo a todos los clientes activos que no se dieron de baja de las promociones.
+   */
   activarCombo(combo: any): void {
+    if (this.comboProcesando) return;
     const principalId = combo.productoPrincipal.idProducto;
     const asociadoId = combo.productoAsociado.idProducto;
     const descuento = 10;
-    const descripcion = `${combo.productoPrincipal.nombre} + ${combo.productoAsociado.nombre} con 10% de descuento`;
+    const descripcion = `10% de descuento en ${combo.productoAsociado.nombre} al llevar ${combo.productoPrincipal.nombre}.`;
 
+    this.comboProcesando = this.claveCombo(combo);
+    this.comboService.destinatarios().subscribe({
+      next: ({ total }) => {
+        const avisar = confirm(
+          `Activar el combo "${combo.productoPrincipal.nombre} + ${combo.productoAsociado.nombre}" ` +
+          `con 10% de descuento en ${combo.productoAsociado.nombre}.\n\n` +
+          `¿Avisar por correo a ${total} cliente(s)?\n\n` +
+          'Aceptar = activar y enviar el correo · Cancelar = activar sin enviar correo');
+        this.comboService.activarCombo(principalId, asociadoId, descuento, descripcion, avisar).subscribe({
+          next: (res) => {
+            this.comboProcesando = null;
+            this.mostrarNotificacion(res.mensaje);
+            this.cargarCombosActivos();
+          },
+          error: (err) => {
+            this.comboProcesando = null;
+            this.mostrarNotificacion(err?.error?.error || 'No se pudo activar el combo.');
+          },
+        });
+      },
+      error: (err) => {
+        this.comboProcesando = null;
+        this.mostrarNotificacion(err?.error?.error || 'No se pudo consultar a los clientes.');
+      },
+    });
+  }
+
+  desactivarCombo(combo: any): void {
+    if (this.comboProcesando) return;
+    if (!confirm(`¿Desactivar el combo "${combo.productoPrincipal.nombre} + ${combo.productoAsociado.nombre}"? ` +
+      'El descuento dejará de aplicarse en el carrito.')) return;
+    this.comboProcesando = this.claveCombo(combo);
+    this.comboService.desactivarCombo(combo.productoPrincipal.idProducto, combo.productoAsociado.idProducto).subscribe({
+      next: () => {
+        this.comboProcesando = null;
+        this.mostrarNotificacion('Combo desactivado.');
+        this.cargarCombosActivos();
+      },
+      error: (err) => {
+        this.comboProcesando = null;
+        this.mostrarNotificacion(err?.error?.error || 'No se pudo desactivar el combo.');
+      },
+    });
   }
 
 
@@ -940,37 +1042,8 @@ ocultarDemandaEstacional(): void {
     const hace30Dias = new Date();
     hace30Dias.setDate(hoy.getDate() - 30);
 
-    // Si no hay ventas, generamos un conjunto de ventas simuladas realistas basadas en los productos para que la I.A. calcule las predicciones correctamente.
-    let activeVentas = this.ventas;
-    if (!activeVentas || activeVentas.length === 0) {
-      const mockVentas: any[] = [];
-      const distritosDemo = ['Miraflores', 'San Isidro', 'Santiago de Surco', 'La Molina', 'San Borja', 'Lince', 'San Juan de Lurigancho'];
-
-      for (let i = 0; i < 40; i++) {
-        const fecha = new Date();
-        fecha.setDate(hoy.getDate() - Math.floor(Math.random() * 28)); // últimos 28 días
-
-        // Elegir de 1 a 3 productos aleatorios
-        const numItems = 1 + Math.floor(Math.random() * 3);
-        const selectedProds = [...this.productos].sort(() => 0.5 - Math.random()).slice(0, numItems);
-
-        const detalles = selectedProds.map(prod => ({
-          producto: prod,
-          cantidad: 1 + Math.floor(Math.random() * 3) // 1 a 3 unidades
-        }));
-
-        const dist = distritosDemo[Math.floor(Math.random() * distritosDemo.length)];
-
-        mockVentas.push({
-          idPedido: 1000 + i,
-          fecha: fecha.toISOString(),
-          direccionEnvio: `Urb. Las Flores ${100 + i}, ${dist}, Lima`,
-          detalles: detalles,
-          total: detalles.reduce((acc, d) => acc + (d.producto.precioVenta * d.cantidad), 0)
-        });
-      }
-      activeVentas = mockVentas;
-    }
+    // Solo ventas reales: si todavía no hay, las predicciones quedan vacías (sin datos inventados).
+    const activeVentas: any[] = this.ventas || [];
 
     // 1. Ventas por Producto en 30 días
     const ventasPorProducto = new Map<number, number>();
@@ -1115,17 +1188,6 @@ ocultarDemandaEstacional(): void {
       }
     });
 
-    if (tempEstacional.length === 0) {
-      this.productos.slice(0, 3).forEach((prod, i) => {
-        tempEstacional.push({
-          producto: prod,
-          estacion: estacionActual.nombre,
-          incremento: 25 + i * 5,
-          sugerenciaStock: this.stockVendible(prod) + 20,
-          recomendacion: `Aumento preventivo proyectado del ${25 + i * 5}% debido al cambio climático de la temporada.`
-        });
-      });
-    }
     this.prediccionDemandaEstacional = tempEstacional;
 
     // ── PREDICCIÓN 3: DEMANDA LOCALIZADA ──────────────────────
@@ -1134,7 +1196,8 @@ ocultarDemandaEstacional(): void {
 
     activeVentas.forEach(venta => {
       const dir = (venta.direccionEnvio || '').trim();
-      let distritoDetectado = 'Miraflores'; // Fallback: distrito con más ventas
+      // Sin distrito reconocible (recojo o venta en tienda): la botica está en Independencia.
+      let distritoDetectado = DISTRITO_POR_DEFECTO;
 
       // El formato de direccionEnvio es: "Bodega Nombre - Av. Calle 123, Distrito"
       // El distrito va siempre en el último segmento después de la última coma
@@ -1158,7 +1221,7 @@ ocultarDemandaEstacional(): void {
       }
 
       // Fallback: buscar el distrito al final de toda la cadena
-      if (distritoDetectado === 'Otro') {
+      if (distritoDetectado === DISTRITO_POR_DEFECTO) {
         const dirCompleto = dir.toLowerCase();
         for (const d of distritosList) {
           if (dirCompleto.endsWith(d) || dirCompleto.includes(`, ${d}`)) {
@@ -1206,109 +1269,89 @@ ocultarDemandaEstacional(): void {
       }
     });
 
-    if (tempLocalizada.length === 0) {
-      const distritosDemo = ['Miraflores', 'San Isidro', 'Santiago de Surco', 'San Borja', 'La Molina'];
-      distritosDemo.forEach((dist, idx) => {
-        const prod = this.productos[idx % this.productos.length];
-        tempLocalizada.push({
-          distrito: dist,
-          ventasTotales: 15 + idx * 4,
-          productoEstrella: prod,
-          cantidadEstrella: 6 + idx * 3,
-          nivelDemanda: idx % 2 === 0 ? 'ALTA' : 'ESTABLE',
-          colorNivel: idx % 2 === 0 ? '#ef4444' : '#ea580c'
-        });
-      });
-    }
     this.prediccionDemandaLocalizada = tempLocalizada.sort((a, b) => b.ventasTotales - a.ventasTotales);
 
     // ── PREDICCIÓN 4: VENTA CRUZADA INTELIGENTE ─────────────────
+    // Se cuentan PEDIDOS (no unidades): en cuántos pedidos aparece cada producto y cada par.
+    const pedidosConProducto = new Map<number, number>();
     const paresFrecuentes = new Map<string, number>();
     activeVentas.forEach(venta => {
-      const detalles = venta.detalles || [];
-      if (detalles.length > 1) {
-        for (let i = 0; i < detalles.length; i++) {
-          for (let j = i + 1; j < detalles.length; j++) {
-            const idA = detalles[i].producto.idProducto;
-            const idB = detalles[j].producto.idProducto;
-            const key = idA < idB ? `${idA}-${idB}` : `${idB}-${idA}`;
-            paresFrecuentes.set(key, (paresFrecuentes.get(key) || 0) + 1);
-          }
+      const ids: number[] = Array.from(new Set<number>((venta.detalles || [])
+        .map((d: any) => d?.producto?.idProducto)
+        .filter((id: any) => id != null)));
+      ids.forEach(id => pedidosConProducto.set(id, (pedidosConProducto.get(id) || 0) + 1));
+      for (let i = 0; i < ids.length; i++) {
+        for (let j = i + 1; j < ids.length; j++) {
+          const key = ids[i] < ids[j] ? `${ids[i]}-${ids[j]}` : `${ids[j]}-${ids[i]}`;
+          paresFrecuentes.set(key, (paresFrecuentes.get(key) || 0) + 1);
         }
       }
     });
 
     const tempCruzada: any[] = [];
     paresFrecuentes.forEach((veces, key) => {
-      const [idA, idB] = key.split('-').map(Number);
+      // Con menos co-compras no hay evidencia de que se compren juntos.
+      if (veces < MIN_COCOMPRAS_COMBO) return;
+      const [id1, id2] = key.split('-').map(Number);
+      // El principal es el que más se vende; el descuento va en el asociado.
+      const [idA, idB] = (pedidosConProducto.get(id1) || 0) >= (pedidosConProducto.get(id2) || 0) ? [id1, id2] : [id2, id1];
       const prodA = this.productos.find(p => p.idProducto === idA);
       const prodB = this.productos.find(p => p.idProducto === idB);
-
-      if (prodA && prodB) {
-        const ventasA = ventasPorProducto.get(idA) || 1;
-        const confianza = Math.round((veces / ventasA) * 100);
-
-        tempCruzada.push({
-          productoPrincipal: prodA,
-          productoAsociado: prodB,
-          coincidencias: veces,
-          probabilidad: Math.min(confianza, 95),
-          sugerenciaPromo: `Combo Sugerido: 10% de descuento automático en ${prodB.nombre} al llevar ${prodA.nombre}.`
-        });
-      }
+      if (!prodA || !prodB) return;
+      // Confianza = de los pedidos que llevan A, cuántos llevan también B.
+      const confianza = Math.round((veces / Math.max(1, pedidosConProducto.get(idA) || 0)) * 100);
+      tempCruzada.push({
+        productoPrincipal: prodA,
+        productoAsociado: prodB,
+        coincidencias: veces,
+        probabilidad: Math.min(confianza, 100),
+        sugerenciaPromo: `Combo Sugerido: 10% de descuento automático en ${prodB.nombre} al llevar ${prodA.nombre}.`
+      });
     });
+    this.prediccionVentaCruzada = tempCruzada.sort((a, b) =>
+      b.coincidencias - a.coincidencias || b.probabilidad - a.probabilidad);
 
-    if (tempCruzada.length === 0) {
-      const paracetamol = this.productos.find(p => p.nombre.toLowerCase().includes('paracetamol'));
-      const ibuprofeno = this.productos.find(p => p.nombre.toLowerCase().includes('ibuprofeno'));
-      if (ibuprofeno && paracetamol) {
-        tempCruzada.push({
-          productoPrincipal: ibuprofeno,
-          productoAsociado: paracetamol,
-          coincidencias: 18,
-          probabilidad: 88,
-          sugerenciaPromo: 'Pack "BoticaAnita": 15% de descuento al llevar Paracetamol junto con Ibuprofeno.'
-        });
-      }
-      const defaultProdA = this.productos[0];
-      const defaultProdB = this.productos[1] || this.productos[0];
-      if (defaultProdA && defaultProdB && defaultProdA.idProducto !== defaultProdB.idProducto) {
-        tempCruzada.push({
-          productoPrincipal: defaultProdA,
-          productoAsociado: defaultProdB,
-          coincidencias: 10,
-          probabilidad: 75,
-          sugerenciaPromo: 'Pack Ahorro: 10% de descuento llevando ambos productos.'
-        });
-      }
-    }
-    this.prediccionVentaCruzada = tempCruzada.sort((a, b) => b.probabilidad - a.probabilidad);
-
-    // Lógica heredada para descuentos FEFO
+    // Descuentos FEFO / baja rotación. El vencimiento sale de los LOTES con stock (el que vence primero);
+    // si un producto no tiene lotes registrados, se usa la fecha de caducidad del producto.
     const tempDescuento: any[] = [];
+    const msDia = 24 * 60 * 60 * 1000;
     this.productos.forEach(prod => {
       const sales30d = ventasPorProducto.get(prod.idProducto) || 0;
       const stock = this.stockVendible(prod);
+      const lotes = this.vencimientosLotes.get(prod.idProducto);
       let necesitaDescuento = false;
       let porcentajeDescuento = 0;
       let motivoDescuento = '';
+      let vencido = false;
 
-      const fechaCad = prod.fechaCaducidad || prod.fecha_caducidad;
-      let mesesParaVencer = 999;
+      const fechaCad = lotes ? lotes.proximoVencimiento : (prod.fechaCaducidad || prod.fecha_caducidad);
+      let diasParaVencer = Number.POSITIVE_INFINITY;
       if (fechaCad) {
-        const expDate = new Date(fechaCad);
-        mesesParaVencer = (expDate.getFullYear() - hoy.getFullYear()) * 12 + (expDate.getMonth() - hoy.getMonth());
+        const expDate = new Date(`${String(fechaCad).slice(0, 10)}T00:00:00`);
+        const hoy0 = new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate());
+        diasParaVencer = Math.round((expDate.getTime() - hoy0.getTime()) / msDia);
       }
+      const mesesParaVencer = Math.floor(diasParaVencer / 30);
+      const unidadesVencidas = lotes
+        ? lotes.unidadesVencidas
+        : (diasParaVencer < 0 ? Number(prod.stock) || 0 : 0);
 
-      if (mesesParaVencer >= 0 && mesesParaVencer <= 6 && stock > 0) {
+      if (unidadesVencidas > 0) {
+        // Ya vencido: no se descuenta, se retira del stock.
+        necesitaDescuento = true;
+        vencido = true;
+        motivoDescuento = `${unidadesVencidas} u. vencidas: retirar del stock y no vender.`;
+      } else if (diasParaVencer >= 0 && diasParaVencer <= 180 && stock > 0) {
         necesitaDescuento = true;
         porcentajeDescuento = 30;
-        motivoDescuento = `Próximo a vencer en ${mesesParaVencer} meses (Lógica FEFO Liquidación).`;
-      } else if (mesesParaVencer > 6 && mesesParaVencer <= 12 && stock > 10) {
+        motivoDescuento = diasParaVencer < 30
+          ? `Próximo a vencer en ${diasParaVencer} días (Lógica FEFO Liquidación).`
+          : `Próximo a vencer en ${mesesParaVencer} meses (Lógica FEFO Liquidación).`;
+      } else if (diasParaVencer > 180 && diasParaVencer <= 365 && stock > 10) {
         necesitaDescuento = true;
         porcentajeDescuento = 15;
         motivoDescuento = `Vence en ${mesesParaVencer} meses. Estimular salida de lote.`;
-      } else if (sales30d === 0 && stock >= 40) {
+      } else if (this.ventas.length > 0 && sales30d === 0 && stock >= 40) {
         necesitaDescuento = true;
         porcentajeDescuento = stock >= 80 ? 20 : 10;
         motivoDescuento = `Baja rotación. Sin ventas en últimos 30 días con stock de ${stock} unidades.`;
@@ -1319,17 +1362,20 @@ ocultarDemandaEstacional(): void {
           idProducto: prod.idProducto,
           nombre: prod.nombre,
           imgUrl: prod.imgUrl,
-          stock: stock,
+          stock: vencido ? unidadesVencidas : stock,
           ventas30d: sales30d,
           porcentajeSugerido: porcentajeDescuento,
           precioActual: prod.precioVenta,
           precioSugerido: prod.precioVenta * (1 - porcentajeDescuento / 100),
           motivo: motivoDescuento,
+          vencido,
           producto: prod
         });
       }
     });
-    this.sugerenciasDescuento = tempDescuento.sort((a, b) => b.porcentajeSugerido - a.porcentajeSugerido);
+    // Primero los vencidos (hay que retirarlos), luego por descuento sugerido.
+    this.sugerenciasDescuento = tempDescuento.sort((a, b) =>
+      Number(b.vencido) - Number(a.vencido) || b.porcentajeSugerido - a.porcentajeSugerido);
   }
   mostrarNotificacion(msg: string): void {
     this.mensajeExito = msg;
@@ -1936,7 +1982,7 @@ ocultarDemandaEstacional(): void {
         this.enviandoCupon = false;
         this.mostrarNotificacion(`¡Campaña lanzada! Se enviaron ${res.cuponesEmitidos} cupones.`);
         this.cuponForm = {
-          codigoPrefix: 'PROMO',
+          nombrePromocion: '',
           valorDescuento: 10,
           descripcion: '',
           diasVigencia: 15,

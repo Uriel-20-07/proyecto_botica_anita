@@ -163,8 +163,17 @@ class EmailServiceTest {
         servicio.sendWelcomeCouponEmail("a@b.com", "Uriel", "BIENV-7X2K");
         assertTrue(ultimoHtml("cupon-bienvenida").contains("BIENV-7X2K"));
 
-        servicio.sendCampaignCouponEmail("a@b.com", "Uriel", "NAVIDAD15", 15, "Campaña de Navidad");
+        servicio.sendCampaignCouponEmail("a@b.com", "Uriel", "A566C7K9", 15, "Promo Navideña", "Campaña de Navidad");
         assertTrue(ultimoHtml("cupon-campana").contains("15% de descuento"));
+
+        servicio.sendComboEmail(new ComboService.AvisoCombo("a@b.com", "Uriel",
+                "Combo Desodorante Axe 150 ml + Toallitas húmedas Huggies",
+                "10% de descuento en Toallitas húmedas Huggies al llevar Desodorante Axe 150 ml.",
+                "Desodorante Axe 150 ml", null, "Toallitas húmedas Huggies", null, 10,
+                new java.math.BigDecimal("32.50"), new java.math.BigDecimal("31.25"),
+                "http://localhost:4200/", "http://localhost:4200/baja-promociones?u=1&f=abc"));
+        String combo = ultimoHtml("combo");
+        assertTrue(combo.contains("S/ 31.25") && combo.contains("Dejar de recibir promociones"));
     }
 
     @Test
